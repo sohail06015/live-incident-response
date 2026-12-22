@@ -44,6 +44,14 @@ services:
         - path: ./package-lock.json
           action: rebuild
 
+  incident:
+    develop:
+      watch:
+        - path: ./incident/src
+          action: rebuild
+        - path: ./protocol/src
+          action: rebuild
+
   frontend:
     build:
       target: dev

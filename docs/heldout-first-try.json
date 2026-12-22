@@ -1,0 +1,69 @@
+[
+  {
+    "id": "stale-too-late",
+    "what": "Data is called stale after 45 s instead of 10 s",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "outbox-lost",
+    "what": "A message waiting for signal is lost when the page reloads",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "height-above-sea",
+    "what": "The map labels drones with height above sea instead of above ground",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "anyone-can-end",
+    "what": "The server lets anyone end the incident; only the button is hidden",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "leaver-keeps-access",
+    "what": "Someone who left still gets everything sent to their device",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "photo-wrong-place",
+    "what": "A photo is placed at the middle of the incident, not where it was taken",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "received-means-confirmed",
+    "what": "The sender is told people confirmed when they only received",
+    "hit": true,
+    "findings": [
+      "The sender can see exactly who has not confirmed"
+    ]
+  },
+  {
+    "id": "late-joiner-no-marks",
+    "what": "Marks made before someone joined do not reach them",
+    "hit": true,
+    "findings": [
+      "Someone who arrives late can read what matters in one place, without asking anyone",
+      "In the end everyone has the same marks on the map"
+    ]
+  },
+  {
+    "id": "faint-text",
+    "what": "Secondary text is too faint to read",
+    "hit": true,
+    "findings": [
+      "People using a screen reader or weak eyesight can use it (WCAG A and AA)"
+    ]
+  },
+  {
+    "id": "wrong-clock",
+    "what": "Times are shown in UTC, not in local time",
+    "hit": false,
+    "findings": []
+  }
+]

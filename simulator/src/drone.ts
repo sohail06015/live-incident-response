@@ -31,6 +31,9 @@ export interface DroneOptions {
   home: LatLon;
   homeElevation: number;
   heading: number;
+  battery?: number;
+  extras?: Record<string, unknown>;
+  omit?: string[];
 }
 
 export class Drone {
@@ -57,6 +60,9 @@ export class Drone {
   /** True for a critical-battery landing: descend where the drone is instead of returning. */
   landInPlace = false;
 
+  readonly extras: Record<string, unknown>;
+  readonly omit: ReadonlySet<string>;
+
   private simTime = 0;
   private lowBatteryWarned = false;
   private pendingAlerts: AlertPayload[] = [];
@@ -71,6 +77,9 @@ export class Drone {
     this.latitude = opts.home.latitude;
     this.longitude = opts.home.longitude;
     this.yaw = opts.heading;
+    this.battery = Math.min(100, Math.max(1, opts.battery ?? 100));
+    this.extras = opts.extras ?? {};
+    this.omit = new Set(opts.omit ?? []);
   }
 
   get inAir(): boolean {

@@ -35,8 +35,9 @@ const DEFAULT_SECONDS: Partial<Record<FaultKind, number>> = {
 export class FaultController {
   private refuse: TimedWindow | null = null;
   private simOffline: TimedWindow | null = null;
-  private delay: (TimedWindow & { ms: number }) | null = null;
-  private drop: (TimedWindow & { pct: number }) | null = null;
+  /** Telemetry faults per device id, or '*' for every device. */
+  private delay = new Map<string, TimedWindow & { ms: number }>();
+  private drop = new Map<string, TimedWindow & { pct: number }>();
   private videoFaults = new Map<string, VideoFault>();
   private readonly now: () => number;
 
@@ -50,6 +51,10 @@ export class FaultController {
     return w;
   }
 
+  private forTopic<T extends TimedWindow>(m: Map<string, T>, topic: string): T | null {
+    return this.active(m.get(topic.split('/')[1] ?? '') ?? null) ?? this.active(m.get('*') ?? null);
+  }
+
   socketRefused(): boolean {
     return this.active(this.refuse) !== null;
   }
@@ -59,14 +64,14 @@ export class FaultController {
   }
 
   /** Milliseconds to hold a publish back: delay plus up to 50 % jitter. */
-  delayFor(): number {
-    const d = this.active(this.delay);
+  delayFor(topic = ''): number {
+    const d = this.forTopic(this.delay, topic);
     if (!d) return 0;
     return Math.round(d.ms + Math.random() * d.ms * 0.5);
   }
 
   shouldDrop(topic: string): boolean {
-    const d = this.active(this.drop);
+    const d = this.forTopic(this.drop, topic);
     if (!d || topic === 'devices') return false;
     return Math.random() * 100 < d.pct;
   }
@@ -75,8 +80,9 @@ export class FaultController {
     const out: ActiveFault[] = [];
     if (this.active(this.refuse)) out.push({ kind: 'socket-refuse', until: this.refuse!.until });
     if (this.active(this.simOffline)) out.push({ kind: 'sim-offline', until: this.simOffline!.until });
-    if (this.active(this.delay)) out.push({ kind: 'socket-delay', until: this.delay!.until, value: this.delay!.ms });
-    if (this.active(this.drop)) out.push({ kind: 'socket-drop', until: this.drop!.until, value: this.drop!.pct });
+    const device = (key: string) => (key === '*' ? {} : { deviceId: key });
+    for (const [key, d] of this.delay) if (this.active(d)) out.push({ kind: 'socket-delay', ...device(key), until: d.until, value: d.ms });
+    for (const [key, d] of this.drop) if (this.active(d)) out.push({ kind: 'socket-drop', ...device(key), until: d.until, value: d.pct });
     for (const [deviceId, f] of this.videoFaults) out.push({ kind: f.kind, deviceId, until: f.until, value: f.value });
     return out;
   }
@@ -94,10 +100,10 @@ export class FaultController {
         this.deps.kickClients();
         break;
       case 'socket-delay':
-        this.delay = { until, ms: Math.max(0, req.value ?? 1000) };
+        this.delay.set(req.deviceId ?? '*', { until, ms: Math.max(0, req.value ?? 1000) });
         break;
       case 'socket-drop':
-        this.drop = { until, pct: Math.min(100, Math.max(0, req.value ?? 30)) };
+        this.drop.set(req.deviceId ?? '*', { until, pct: Math.min(100, Math.max(0, req.value ?? 30)) });
         break;
       case 'sim-offline':
         this.simOffline = { until };
@@ -172,8 +178,9 @@ export class FaultController {
     const all = !kind;
     if (all || kind === 'socket-refuse') this.refuse = null;
     if (all || kind === 'sim-offline') this.simOffline = null;
-    if (all || kind === 'socket-delay') this.delay = null;
-    if (all || kind === 'socket-drop') this.drop = null;
+    const forget = (m: Map<string, unknown>) => (deviceId ? m.delete(deviceId) : m.clear());
+    if (all || kind === 'socket-delay') forget(this.delay);
+    if (all || kind === 'socket-drop') forget(this.drop);
     for (const [id, f] of [...this.videoFaults]) {
       if ((all || f.kind === kind) && (!deviceId || deviceId === id)) await this.clearVideo(id);
     }

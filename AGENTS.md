@@ -5,8 +5,10 @@ Read this before changing anything. The human-facing guide is [README.md](README
 ## What this is
 
 A self-contained drone cockpit used as a base layer for a hackathon. Participants
-add a feature. Four Docker services plus a shared types
-package. No auth, no database, no external accounts. Nothing persists between restarts.
+add a feature. The feature added here is **Live Incident Response** (`incident/`,
+port 4020) and a tester for it (`qa/`). Five Docker services plus a shared types
+package. No database, no external accounts. Only incident records persist, in the
+Docker volume `incident-data`.
 
 ## Repo map
 
@@ -17,6 +19,9 @@ package. No auth, no database, no external accounts. Nothing persists between re
 | `backend/public/dashboard.html` | Control panel UI | vanilla JS, no build | |
 | `simulator/src/` | Drone and dock state machines, telemetry publisher | Node 20, socket.io-client | `index.ts` → `world.ts`, `drone.ts` |
 | `frontend/src/` | Cockpit UI | React 18, Vite 5, Cesium, Zustand 5 | `main.tsx` → `pages/CockpitPage.tsx` |
+| `incident/src/` | The app responders use | React 18, Vite 5, Leaflet, Zustand 5 | `main.tsx` → `pages/` |
+| `backend/src/incident/` | Incidents, access, append-only record, video gate | same process as the backend | `hub.ts`, `http.ts`, `log.ts` |
+| `qa/src/` | The tester: plays people in real Chrome | Playwright, axe-core | `cli.ts`; `prove.ts` tests the tester |
 | `video/` | MediaMTX config and four bundled clips in `samples/` | MediaMTX + ffmpeg | `mediamtx.yml` |
 
 Key files:
@@ -44,10 +49,14 @@ docker compose logs -f backend            # logs
 docker compose down                       # stop
 
 npm test                                  # unit tests: protocol, backend, simulator, frontend (vitest)
-npm run typecheck                         # tsc for the same four
+npm run typecheck                         # tsc for all packages
+
+npm run qa                                # the tester against :4020, about a minute
+npm run bug on <name> | off               # switch an injected bug
+npm run qa:prove                          # blind proof of the tester, about 15 minutes, uses 4 cores
 ```
 
-Ports: cockpit 4010, backend 4000, WHEP 8889, RTSP 8554, WebRTC media 8189.
+Ports: incident app 4020, cockpit 4010, backend 4000, WHEP 8889, RTSP 8554, WebRTC media 8189.
 
 ## How to verify a change
 
@@ -67,6 +76,15 @@ Ports: cockpit 4010, backend 4000, WHEP 8889, RTSP 8554, WebRTC media 8189.
 - Tests live next to the code (`*.test.ts`) or in `backend/tests/`, `simulator/tests/`. Use vitest.
 - Keep the simulator deterministic: use the seeded RNG in `simulator/src/rng.ts`, never `Math.random()`.
 - Do not add auth, a database, or a new service unless the task asks for it.
+
+## Rules for the incident app and its tester
+
+- Everything people do is an event in `protocol/src/incident.ts`, and `applyEvent()` is the only place that turns events into state. The server, the live screen and the review all use it.
+- Positions and telemetry are not events. They go out once a second in a frame that may be dropped.
+- Freshness is decided only by `freshness()` in `protocol/src/freshness.ts`. Do not add a second rule.
+- The incident app reaches the backend through its own proxy, which allows incident calls only. Do not add simulator or raw telemetry routes to it.
+- `qa/` never imports product code and never mentions an injected bug. `qa:prove` checks this and refuses to start.
+- A new check in `qa/` says what a person should see, and compares it with a source other than the product.
 
 ## Gotchas
 

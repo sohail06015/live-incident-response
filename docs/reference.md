@@ -16,6 +16,8 @@ automatically. The defaults work.
 | `MAP_TERRAIN` | `world` | `world` loads Cesium World Terrain (falls back to flat if it cannot load); `flat` uses the ellipsoid. |
 | `CESIUM_ION_TOKEN` | empty | Optional Cesium ion token for World Terrain. Empty uses the token bundled with CesiumJS. |
 | `VIDEO_AUTOSTART` | `true` | Start one video stream per drone at boot. |
+| `OPERATOR_KEY` | `cockpit-demo` | Opens the operator pages of the incident app on port 4020. Change it anywhere but your laptop. |
+| `STILL_AFTER_MINUTES` | `10` | The incident app warns when a field participant has not moved for this long. |
 | `API_URL`, `WHEP_URL` | `http://localhost:4000`, `http://localhost:8889` | What the browser calls. Change only if ports change. |
 
 ## Control API
@@ -30,7 +32,7 @@ Everything the control panel does is a plain HTTP call under
 | GET | `/control/state` | | Full simulator snapshot |
 | POST | `/control/sim` | `{ action: "start" \| "stop" \| "reset", speed? }` | Run, pause or reset the simulator |
 | POST | `/control/command` | `{ deviceId, type: "takeoff" \| "land" }` | Fly a drone |
-| POST | `/control/drones` | `{ name?, latitude?, longitude? }` | Add a dock + drone pair |
+| POST | `/control/drones` | `{ name?, latitude?, longitude?, battery?, extras?, omit? }` | Add a dock + drone pair. `extras` are attributes to send on top of the usual ones, `omit` are usual ones to leave out. |
 | DELETE | `/control/drones/:id` | | Remove a drone and its dock |
 | POST | `/control/video` | `{ action: "start" \| "stop", deviceId? }` | Start or stop video (all drones if no `deviceId`) |
 | GET | `/control/fault` | | Active faults |
@@ -70,7 +72,7 @@ see how the cockpit copes. Each button is a `POST /api/control/fault`.
 | `video-degrade` | Stream re-encoded at 320x180, 80 kbit/s. | until cleared | – |
 | `video-flicker` | Stream restarted every `value` seconds. | default 30 | period s, default 5 |
 
-Video faults take a `deviceId` for one drone, or apply to all drones without it.
+Video faults, `socket-delay` and `socket-drop` take a `deviceId` for one drone, or apply to all drones without it.
 The video tile shows `reconnecting` while it recovers.
 
 ```bash

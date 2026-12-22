@@ -160,6 +160,12 @@ export interface AddDroneRequest {
   name?: string;
   latitude?: number;
   longitude?: number;
+  /** Starting charge, to reach the low-battery moments quickly. */
+  battery?: number;
+  /** Extra telemetry attributes to publish as they are, e.g. { gas: { ppm: 412 } }. */
+  extras?: Record<string, unknown>;
+  /** Standard attributes this drone does not report, e.g. ["battery"]. */
+  omit?: string[];
 }
 
 export interface PublishMessage {
@@ -202,7 +208,7 @@ export const FAULT_KINDS: FaultKind[] = [
 
 export interface FaultRequest {
   kind: FaultKind;
-  /** Video faults only: one drone, or every drone when omitted. */
+  /** Video, socket-delay and socket-drop: one drone, or every drone when omitted. */
   deviceId?: string;
   /** How long the fault stays active. Omitted = until cleared (kick is instantaneous). */
   seconds?: number;
@@ -217,3 +223,7 @@ export interface ActiveFault {
   until: number | null;
   value?: number;
 }
+
+export * from './freshness.js';
+export * from './incident.js';
+export * from './bugs.js';

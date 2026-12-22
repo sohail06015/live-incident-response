@@ -8,6 +8,8 @@ export interface VideoOptions {
   /** Looping clips inside the MediaMTX container; drones rotate through them by index. */
   sampleFiles: string[];
   orgId: string;
+  /** Lets several backends share one video server without mixing up their drones. */
+  pathPrefix?: string;
   publish: (msg: PublishMessage) => void;
 }
 
@@ -22,7 +24,7 @@ export class VideoController {
   constructor(private opts: VideoOptions) {}
 
   pathName(deviceId: string): string {
-    return deviceId;
+    return `${this.opts.pathPrefix ?? ''}${deviceId}`;
   }
 
   publicUrl(deviceId: string): string {

@@ -13,6 +13,8 @@ export interface SocketDeps {
   onSimStatus: (connected: boolean) => void;
   /** Set after construction so the controller can kick sockets through the hub. */
   faults?: () => FaultController | undefined;
+  /** Sees every message exactly when browsers do, after drop and delay faults. */
+  onDelivered?: (msg: PublishMessage, seenAt: number) => void;
 }
 
 export interface SocketHub {
@@ -24,7 +26,8 @@ export interface SocketHub {
 
 export function attachSocket(httpServer: HttpServer, deps: SocketDeps): SocketHub {
   const origin = deps.corsOrigin.includes('*') ? '*' : deps.corsOrigin;
-  const io = new Server(httpServer, { cors: { origin } });
+  // Short pings: a phone that dies is noticed in about 10 s instead of 45 s.
+  const io = new Server(httpServer, { cors: { origin }, pingInterval: 5000, pingTimeout: 5000 });
 
   const faults = () => deps.faults?.();
 
@@ -32,13 +35,22 @@ export function attachSocket(httpServer: HttpServer, deps: SocketDeps): SocketHu
     const f = faults();
     if (f?.shouldDrop(msg.topic)) return;
     if (!msg.topic.endsWith('/alerts')) deps.retained.set(msg.topic, msg.payload);
-    const emit = () => io.of('/').to(msg.topic).emit(msg.topic, msg.payload);
-    const delay = f?.delayFor() ?? 0;
+    const seenAt = Date.now();
+    const emit = () => {
+      io.of('/').to(msg.topic).emit(msg.topic, msg.payload);
+      deps.onDelivered?.(msg, seenAt);
+    };
+    const delay = f?.delayFor(msg.topic) ?? 0;
     if (delay > 0) setTimeout(emit, delay);
     else emit();
   };
 
-  io.of('/').use((_socket, next) => {
+  // The incident app's proxy marks what comes through it. People from outside may
+  // use /incident only, never the raw telemetry, the flight commands or the simulator link.
+  const outsider = (headers: Record<string, unknown>) => headers['x-incident-origin'] !== undefined;
+
+  io.of('/').use((socket, next) => {
+    if (outsider(socket.handshake.headers)) return next(new Error('not available here'));
     if (faults()?.socketRefused()) return next(new Error('unavailable'));
     next();
   });
@@ -66,6 +78,7 @@ export function attachSocket(httpServer: HttpServer, deps: SocketDeps): SocketHu
 
   const sim = io.of('/sim');
   sim.use((socket, next) => {
+    if (outsider(socket.handshake.headers)) return next(new Error('not available here'));
     if (socket.handshake.auth?.secret !== deps.simSharedSecret) return next(new Error('unauthorized'));
     if (faults()?.simRefused()) return next(new Error('unavailable'));
     next();

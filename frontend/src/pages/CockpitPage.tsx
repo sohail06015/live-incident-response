@@ -42,6 +42,9 @@ export function CockpitPage() {
         <div className="brand">FlytBase Cockpit</div>
         <div className="top-right">
           <SocketBadge />
+          <a className="dashboard-link" href={`${location.protocol}//${location.hostname}:4020`} target="_blank" rel="noreferrer">
+            Start an incident →
+          </a>
           <a className="dashboard-link" href={`${config.apiUrl}/dashboard`} target="_blank" rel="noreferrer">
             Control panel →
           </a>

@@ -1,3 +1,102 @@
+# Live Incident Response, and a tester that finds its bugs
+
+Built on the FlytBase starter kit (its own README follows [below](#flytbase-cockpit)).
+
+- **The product**: one shared live picture of an emergency. A site operator starts
+  an incident, sends a link, and anyone who opens it is in within seconds, on any
+  phone, without an account.
+- **The tester**: opens the product the way people do, in real Chrome, plays
+  through the situations in the requirements, and says what is wrong, with proof.
+
+The design in two pages: [docs/Design.pdf](docs/Design.pdf).
+
+## Run it
+
+```bash
+docker compose up -d --build
+```
+
+| URL | What |
+|---|---|
+| http://localhost:4020 | **Live Incident Response**. Operator key: `cockpit-demo` |
+| http://localhost:4010 | The starter Cockpit, with a link to start an incident |
+| http://localhost:4000/dashboard | Simulator: fly drones, inject faults |
+
+To see it work: start an incident, press **Invite**, open the link in a private
+window (that is a second person), and send a message with **Must confirm** ticked.
+Take a drone off from the dashboard and watch it on the map.
+
+On a real phone, browsers only share the position over https. Without it people
+can join and do everything else, and set their position by hand on the map.
+
+## Test it
+
+The tester runs outside Docker. It needs Node 20 or newer, Google Chrome, and once:
+
+```bash
+npm install
+```
+
+```bash
+npm run qa
+```
+
+About a minute. It ends with HEALTHY or a list of problems, and writes a report
+with screenshots, the steps that led there, and a command that repeats it.
+
+| Command | |
+|---|---|
+| `npm run qa -- --only order,join` | Some situations only |
+| `npm run qa -- --headed` | Watch it work |
+| `npm run qa -- --soak 10` | Three people doing random things for 10 minutes |
+| `npm run qa -- --judge` | Also ask Claude what would confuse a person (needs a logged-in `claude`, uses your quota) |
+
+### Switch a bug on
+
+There are 21, on all three levels.
+
+```bash
+npm run bug
+```
+
+```bash
+npm run bug on frozen-video-live
+```
+
+```bash
+npm run bug off
+```
+
+Then run `npm run qa` again. The tester is not told: it never reads the switch,
+and does not import any product code.
+
+### Test the tester
+
+```bash
+npm run qa:prove
+```
+
+Starts separate copies of the product, switches one bug on at a time, runs the
+tester blind against each, and writes a table of what it found. About 15 minutes.
+The last result is in [docs/bug-matrix.md](docs/bug-matrix.md).
+
+## Where things are
+
+| Path | |
+|---|---|
+| `incident/` | The app people use (React, Leaflet) |
+| `backend/src/incident/` | Incidents, access, the record, the video gate |
+| `protocol/src/incident.ts` | What an incident is, and how events change it. Used live and in review |
+| `protocol/src/freshness.ts` | The one rule for Live, Delayed, Stale, Disconnected, Unavailable |
+| `protocol/src/bugs.ts` | The injected bugs |
+| `qa/src/scenarios/` | The situations the tester plays through |
+| `qa/src/person.ts`, `lenses.ts` | How it uses the product, reads the map and recognises video |
+
+Records are kept in the Docker volume `incident-data`. `docker compose down` keeps
+them, `docker compose down -v` deletes them.
+
+---
+
 # FlytBase Cockpit
 
 A small drone cockpit that runs on your laptop with one command. It has a live

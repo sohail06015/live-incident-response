@@ -58,6 +58,9 @@ export class World {
       home: pos,
       homeElevation: this.opts.homeElevation,
       heading: Math.round((45 + i * 90 + this.rng() * 20 - 10) % 360),
+      battery: typeof req.battery === 'number' ? req.battery : undefined,
+      extras: req.extras && typeof req.extras === 'object' ? req.extras : undefined,
+      omit: Array.isArray(req.omit) ? req.omit.map(String) : undefined,
     });
     this.docks.set(dockId, dock);
     this.drones.set(droneId, drone);
@@ -138,6 +141,7 @@ export class World {
 
     for (const drone of this.drones.values()) {
       drone.tick(dt);
+      const first = out.length;
       out.push({ topic: t(drone.id, 'global_position'), payload: drone.globalPosition(now) });
       out.push({ topic: t(drone.id, 'attitude'), payload: drone.attitude() });
       if (slow) {
@@ -145,6 +149,8 @@ export class World {
         out.push({ topic: t(drone.id, 'battery'), payload: drone.batteryPayload() });
         out.push({ topic: t(drone.id, 'flight_status'), payload: drone.flightStatus() });
       }
+      if (slow) for (const [name, value] of Object.entries(drone.extras)) out.push({ topic: t(drone.id, name as Parameters<typeof topic>[2]), payload: value });
+      if (drone.omit.size) out.push(...out.splice(first).filter((m) => !drone.omit.has(m.topic.split('/')[3])));
       for (const alert of drone.drainAlerts()) out.push({ topic: t(drone.id, 'alerts'), payload: alert });
     }
 

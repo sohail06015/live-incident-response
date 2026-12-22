@@ -1,0 +1,74 @@
+[
+  {
+    "id": "battery-silent",
+    "what": "Nobody is warned when a flying drone is about to run out of battery",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "cut-off-looks-live",
+    "what": "The last position of someone who lost connection keeps saying Live for ten seconds more",
+    "hit": true,
+    "findings": [
+      "When the drone link is down, drones are called disconnected",
+      "Someone who drops off is shown as disconnected, which is not the same as left"
+    ]
+  },
+  {
+    "id": "second-order-hidden",
+    "what": "When two orders come at once, only the first one is shown",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "speed-in-kmh",
+    "what": "Speed is shown in km/h but labelled m/s",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "altered-called-intact",
+    "what": "The review calls every record intact, also one that was altered",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "nogo-looks-harmless",
+    "what": "A no-go area arrives as an ordinary place for the others",
+    "hit": true,
+    "findings": [
+      "When someone walks into a no-go area, the commander and they themselves are told"
+    ]
+  },
+  {
+    "id": "slow-comeback",
+    "what": "After a dead spot the app waits half a minute before it connects again",
+    "hit": true,
+    "findings": [
+      "The waiting message goes out by itself when the signal returns",
+      "They come back by themselves when the signal returns",
+      "In the end everyone has every message meant for them, once, and no other",
+      "What was said during the gap is there afterwards"
+    ]
+  },
+  {
+    "id": "photos-swapped",
+    "what": "Opening a photo shows the newest one instead",
+    "hit": false,
+    "findings": []
+  },
+  {
+    "id": "long-name-overflow",
+    "what": "A long name pushes the People list off a small screen",
+    "hit": true,
+    "findings": [
+      "Everything fits the screen and can be tapped"
+    ]
+  },
+  {
+    "id": "handover-unrecorded",
+    "what": "The record credits a handover to the wrong side",
+    "hit": false,
+    "findings": []
+  }
+]
