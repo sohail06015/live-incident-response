@@ -5,6 +5,7 @@ import { act, dropPending, myPosition, sessionHeader, show, useRoom, viewerUp } 
 import type { Pending } from '../net/room';
 import { Icon, clockTime } from './bits';
 import { RequestCard } from './Drones';
+import { initials } from './MapView';
 import { audiences } from './talk-bits';
 
 const names = (ids: string[], s: IncidentState) => ids.map((id) => s.people[id]?.name ?? 'someone').join(', ');
@@ -33,6 +34,7 @@ function MessageCard({ m }: { m: Message }) {
   const mine = m.from === me;
   return (
     <li className={`card message${m.urgent ? ' urgent' : ''}${mine ? ' mine' : ''}`}>
+      {!mine && <i className="face" data-role={incident.people[m.from]?.role} data-i={initials(incident.people[m.from]?.name ?? '?')} aria-hidden="true" />}
       <p className="meta">
         <strong>{mine ? 'You' : (incident.people[m.from]?.name ?? 'Someone')}</strong> to {m.to !== 'all' && m.to.includes(me) && m.to.length === 1 ? 'you only' : m.toLabel}
         <time>{clockTime(m.at)}</time>
@@ -105,12 +107,25 @@ export function PhotoCard({ p, incident, load, onShow }: { p: Photo; incident: I
 }
 
 const QUICK = ['Pull back now', 'I need help here', 'All clear here', 'On my way'];
+const LOOK: Record<string, [string, string]> = {
+  'Pull back now': ['back', 'q-red'],
+  'I need help here': ['sos', 'q-red'],
+  'All clear here': ['check', 'q-green'],
+  'On my way': ['walk', ''],
+};
 const PLACED = ['I need help here', 'All clear here'];
 
 function Composer() {
   const s = useRoom();
   const [text, setText] = useState('');
   const [urgent, setUrgent] = useState(false);
+  /** These go to everyone at once, so a pocket or a slip of the thumb must not be enough. */
+  const [armed, setArmed] = useState('');
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(''), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
   const list = useMemo(() => audiences(s.incident, s.frame, s.me), [s.incident, s.frame, s.me]);
   const to = list.find((a) => a.key === s.to) ?? list[0];
 
@@ -138,8 +153,18 @@ function Composer() {
     >
       <div className="quick" role="group" aria-label="Quick messages">
         {QUICK.map((q) => (
-          <button key={q} type="button" onClick={() => quick(q)}>
-            {q}
+          <button
+            key={q}
+            type="button"
+            className={`${LOOK[q][1]}${armed === q ? ' armed' : ''}`}
+            onClick={() => {
+              if (armed !== q) return setArmed(q);
+              setArmed('');
+              quick(q);
+            }}
+          >
+            <Icon name={LOOK[q][0]} size={18} />
+            {armed === q ? 'Tap again to send' : q}
           </button>
         ))}
       </div>
@@ -166,8 +191,9 @@ function Composer() {
           <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} /> Must confirm
         </label>
       </div>
+      {urgent && <p className="hint">It fills their screen until they tap “Got it”, and you see who has not.</p>}
       <div className="line">
-        <input aria-label="Message" value={text} maxLength={500} placeholder="Short and clear" onChange={(e) => setText(e.target.value)} />
+        <input aria-label="Message" value={text} maxLength={500} placeholder="Write a message" onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="primary" disabled={!text.trim()}>
           Send
         </button>
@@ -194,13 +220,13 @@ export function TalkPanel() {
   const waiting = s.outbox.filter((p) => p.type !== 'message.got' && p.type !== 'message.ack');
   const count = feed.length + waiting.length;
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
+    if (count) end.current?.scrollIntoView({ block: 'end' });
   }, [count]);
   // A warning or the keyboard takes room away. Whoever was reading the newest message keeps seeing it.
   useEffect(() => {
     const box = list.current;
     if (!box) return;
-    let atEnd = true;
+    let atEnd = box.scrollHeight <= box.clientHeight || !box.querySelector('.first');
     const note = () => (atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60);
     const keep = new ResizeObserver(() => atEnd && box.scrollTo({ top: box.scrollHeight }));
     box.addEventListener('scroll', note, { passive: true });
@@ -213,7 +239,7 @@ export function TalkPanel() {
   return (
     <div className="talk">
       <div className="feed" ref={list}>
-        {!count && <p className="empty">Nothing said yet. Messages, photos and drone requests appear here for everyone.</p>}
+        {!count && <FirstSteps />}
         <ul aria-label="Conversation">
           {feed.map((f) => f.el)}
           {waiting.map((p) => (
@@ -224,6 +250,33 @@ export function TalkPanel() {
       </div>
       <Composer />
     </div>
+  );
+}
+
+/** What to do when nothing has happened yet: four things, each one tap away. */
+function FirstSteps() {
+  const s = useRoom();
+  const alone = Object.values(s.incident.people).filter((p) => p.leftAt === null).length < 2;
+  const steps: Array<[string, string, string, () => void]> = [
+    ['invite', 'Bring people in', 'Send a link. They need no account.', () => s.set({ sheet: { type: 'invite' } })],
+    ['area', 'Show where it is dangerous', 'Everyone sees it, and is warned when someone walks in.', () => s.set({ tab: 'map', tool: { mode: 'area', points: [] } })],
+    ['eye', 'Get a look from above', 'Point at a place and ask what you need to know.', () => s.set({ tab: 'map', tool: { mode: 'look' } })],
+    ['camera', 'Show what you see', 'Send a picture from your phone.', () => s.set({ sheet: { type: 'photo' } })],
+  ];
+  return (
+    <section className="first" aria-label="First steps">
+      <h3>{alone ? 'You are the first one here' : 'What would you like to do?'}</h3>
+      <p className="hint">Messages, pictures and requests will show up here for everyone.</p>
+      {steps.map(([icon, name, why, go]) => (
+        <button key={name} type="button" onClick={go}>
+          <Icon name={icon} size={24} />
+          <span>
+            <strong>{name}</strong>
+            <small>{why}</small>
+          </span>
+        </button>
+      ))}
+    </section>
   );
 }
 

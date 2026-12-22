@@ -55,6 +55,9 @@ function shown(key: string, v: unknown): string {
   return unit ? `${s}${unit === '%' || unit === '°' ? '' : ' '}${unit}` : s;
 }
 
+const DOING: Record<string, string> = { standby: 'On its dock, ready to fly', taking_off: 'Taking off', in_flight: 'In the air', landing: 'Flying back to its dock' };
+const doing = (status?: string): string => (status ? (DOING[status] ?? status.replace(/_/g, ' ')) : 'Not saying what it is doing');
+
 export function DroneList() {
   const s = useRoom();
   const f = useFresh();
@@ -73,7 +76,7 @@ export function DroneList() {
               <span className="row-main">
                 <strong>{d.name}</strong>
                 <small>
-                  {status ? status.replace(/_/g, ' ') : 'status unknown'}
+                  {doing(status)}
                   {typeof battery === 'number' ? ` · ${Math.round(battery)}%` : ''}
                 </small>
               </span>
@@ -159,6 +162,61 @@ function DroneVideo({ drone, enabled }: { drone: IncidentDrone; enabled: boolean
   );
 }
 
+interface Glance {
+  battery?: { percent?: number; remaining_flight_time?: number };
+  global_position?: { position?: { height?: number }; home_position?: { distance?: number } };
+  flight_status?: { flight_status?: string };
+}
+
+/** What anyone wants to know about a drone, without having to know anything about drones. */
+function AtAGlance({ attrs, fresh }: { attrs: Record<string, Sample>; fresh: (n: string) => boolean }) {
+  const s = useRoom();
+  const v = Object.fromEntries(Object.entries(attrs).map(([k, x]) => [k, x.v])) as Glance;
+  const pct = v.battery?.percent;
+  const mins = v.battery?.remaining_flight_time;
+  const height = v.global_position?.position?.height;
+  const dist = v.global_position?.home_position?.distance;
+  const level = pct === undefined ? '' : pct <= 25 ? 'low' : pct <= 50 ? 'half' : 'good';
+  const old = (n: string) => (attrs[n] && !fresh(n) ? ' was-known' : '');
+  return (
+    <section className="glance" aria-label="At a glance">
+      <p className="lead">
+        {v.flight_status && !fresh('flight_status') && 'Last heard: '}
+        {doing(v.flight_status?.flight_status)}
+      </p>
+      <dl>
+        <div className={`g-battery ${level}${old('battery')}`}>
+          <dt>Battery</dt>
+          <dd>
+            <strong>{pct === undefined ? 'Not known' : `${Math.round(pct)}%`}</strong>
+            <span className="bar" aria-hidden="true">
+              <i style={{ width: `${Math.max(3, Math.min(100, pct ?? 0))}%` }} />
+            </span>
+            <small>{typeof mins === 'number' ? `enough for about ${Math.max(1, Math.round(mins / 60))} min` : 'time left not known'}</small>
+          </dd>
+        </div>
+        <div className={old('global_position')}>
+          <dt>Height</dt>
+          <dd>
+            <strong>{height === undefined ? 'Not known' : `${Math.round(height)} m`}</strong>
+            <small>above the ground</small>
+          </dd>
+        </div>
+        <div className={old('global_position')}>
+          <dt>Away</dt>
+          <dd>
+            <strong>{dist === undefined ? 'Not known' : `${Math.round(dist)} m`}</strong>
+            <small>from its dock</small>
+          </dd>
+        </div>
+      </dl>
+      <button type="button" onClick={() => s.set({ tab: 'map', tool: { mode: 'look' } })}>
+        <Icon name="eye" size={18} /> Have it look at a place
+      </button>
+    </section>
+  );
+}
+
 export function DroneCard({ id }: { id: string }) {
   const s = useRoom();
   const f = useFresh();
@@ -176,6 +234,9 @@ export function DroneCard({ id }: { id: string }) {
   const gp = (attrs.global_position?.v as { position?: { latitude: number; longitude: number } } | undefined)?.position;
   const enabled = (attrs.video?.v as { enabled?: boolean } | undefined)?.enabled === true && (live?.exists ?? false);
 
+  const pilot = s.incident.people[s.me]?.role === 'Drone team';
+  const fresh = (n: string) => f.of(attrs[n], { sourceUp: s.frame?.simUp, exists: (live?.exists ?? true) && !!attrs[n] }).state === 'live';
+
   return (
     <section className="drone" aria-label={`${drone.name} details`}>
       <header>
@@ -192,6 +253,9 @@ export function DroneCard({ id }: { id: string }) {
         </p>
       ))}
       <DroneVideo drone={drone} enabled={enabled} />
+      <AtAGlance attrs={attrs} fresh={fresh} />
+      <details className="readings" open={pilot}>
+      <summary>Everything this drone reports</summary>
       <div className="groups">
         {names.map((name) => {
           const sample = attrs[name];
@@ -219,6 +283,7 @@ export function DroneCard({ id }: { id: string }) {
           );
         })}
       </div>
+      </details>
     </section>
   );
 }

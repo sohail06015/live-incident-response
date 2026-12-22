@@ -5,7 +5,11 @@ import { Join } from './pages/Join';
 import { Operator } from './pages/Operator';
 import { Review } from './pages/Review';
 import { Room } from './pages/Room';
+import { applyTheme } from './theme';
 import './styles.css';
+
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
 function App() {
   const [, bump] = useState(0);

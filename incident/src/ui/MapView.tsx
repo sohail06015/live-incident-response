@@ -5,8 +5,9 @@ import { FRESHNESS_LABEL, ageText, coord, freshness, offset } from '@cockpit/pro
 import type { Freshness, IncidentState, LatLng, LiveFrame, Mark, Sample } from '@cockpit/protocol';
 import { bug } from '../net/flags';
 import { placeMe, serverNow, useRoom, viewerUp } from '../net/room';
+import { PICTURE, iconSvg } from './bits';
 
-const TILES = 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}';
+export const TILES = 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}';
 const FOV_DEG = 60;
 const VIEW_M = 90;
 
@@ -221,7 +222,7 @@ function drawMark(
   const open = () => useRoom.getState().set({ sheet: { type: 'markinfo', id: k.id } });
   const color = MARK_COLOR[k.kind];
   if (k.shape === 'point') {
-    pin(`mark:${k.id}`, k.points[0], `<b style="--c:${color}"></b><span>${esc(k.label)}</span>`, `mk-mark mk-${k.kind}`, `${k.kind === 'nogo' ? 'No-go' : k.kind}: ${k.label}`, 300, interactive ? open : undefined);
+    pin(`mark:${k.id}`, k.points[0], `<b style="--c:${color}">${iconSvg(PICTURE[k.kind])}</b><span>${esc(k.label)}</span>`, `mk-mark mk-${k.kind}`, `${k.kind === 'nogo' ? 'No-go' : k.kind}: ${k.label}`, 300, interactive ? open : undefined);
     return;
   }
   const stays = bug('old-boundary-stays') && k.changedBy !== me;

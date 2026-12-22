@@ -1,10 +1,22 @@
 import { useState } from 'react';
-import { MARK_KINDS, ageText, centre, describe, isSample } from '@cockpit/protocol';
-import type { EventType, IncidentEvent, IncidentState } from '@cockpit/protocol';
+import { MARK_KINDS, ageText, centre, describe, isSample, metres } from '@cockpit/protocol';
+import type { EventType, IncidentEvent, IncidentState, LatLng } from '@cockpit/protocol';
 import { bug } from '../net/flags';
 import { serverNow, show, useRoom } from '../net/room';
 import { FreshChip, Icon, clockTime, useFresh } from './bits';
 import { initials } from './MapView';
+
+const SIDES = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+/** "120 m north-east of the incident": something you can say on the radio, unlike coordinates. */
+export function whereabouts(p: LatLng, s: IncidentState): string {
+  if (!s.scene) return 'Sharing their position';
+  const c = s.scene.center;
+  const m = metres(c, p);
+  if (m < 15) return 'In the middle of the incident';
+  const turn = (Math.atan2((p.lng - c.lng) * Math.cos((c.lat * Math.PI) / 180), p.lat - c.lat) * 180) / Math.PI;
+  const far = m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(1)} km`;
+  return `${far} ${SIDES[Math.round(((turn + 360) % 360) / 45) % 8]} of the ${m <= s.scene.radius ? 'middle, inside the area' : 'incident'}`;
+}
 
 export function PeoplePanel() {
   const s = useRoom();
@@ -35,7 +47,7 @@ export function PeoplePanel() {
                     {[p.role, p.org].filter(Boolean).join(' · ')}
                     {p.id === incident.ownerId && ' · Owner'}
                   </small>
-                  <small>{link.state === 'disconnected' ? `Lost connection ${ageText(f.now - p.connectionAt)} ago` : pos ? (pos.v.manual ? 'Position set by hand' : 'Position from device') : 'No position shared'}</small>
+                  <small>{link.state === 'disconnected' ? `Lost connection ${ageText(f.now - p.connectionAt)} ago` : pos ? `${whereabouts(pos.v, incident)}${pos.v.manual ? ', set by hand' : ''}` : p.id === me ? 'Others can’t see where you are' : 'No position shared'}</small>
                 </span>
                 <FreshChip state={link.state === 'disconnected' ? 'disconnected' : loc.state} age={pos ? loc.age : undefined} of={`${p.name} position`} />
               </button>
@@ -43,6 +55,12 @@ export function PeoplePanel() {
           );
         })}
       </ul>
+      <p className="hint">Tap a name to message them, see where they are or send a drone.</p>
+      {here.length < 3 && (
+        <button type="button" onClick={() => s.set({ sheet: { type: 'invite' } })}>
+          <Icon name="invite" /> Bring someone in
+        </button>
+      )}
       {gone.length > 0 && (
         <>
           <h3>Left</h3>

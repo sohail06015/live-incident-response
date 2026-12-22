@@ -21,7 +21,31 @@ const PATHS: Record<string, string> = {
   close: 'M5 5l14 14M19 5 5 19',
   warn: 'M12 3 2 20h20L12 3Zm0 6v5m0 3v.5',
   me: 'M12 2v4m0 12v4M2 12h4m12 0h4M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z',
+  fire: 'M12 21a6 6 0 0 0 6-6c0-4-3-5-3-9-3 1-4 3.5-4 5.5C9.5 11 9 10 9 8.5 7 10 6 12.5 6 15a6 6 0 0 0 6 6Z',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.6-1.9L20 20',
+  lock: 'M6 11h12v9H6v-9Zm2.5 0V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
+  building: 'M5 21V5l7-2v18M12 8l7 3v10M3 21h18M8 8v.01M8 12v.01M8 16v.01M15.5 14v.01M15.5 17.5v.01',
+  water: 'M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+  shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z',
+  medical: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5V4Z',
+  person: 'M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-7 9c0-4 3-6 7-6s7 2 7 6',
+  helmet: 'M4 16a8 8 0 0 1 16 0M2.5 16h19v3h-19v-3ZM10 8.5V5h4v3.5',
+  tool: 'M14 7a4 4 0 0 1 5-3.5L16.5 6l1.5 1.5L20.5 5A4 4 0 0 1 15 10l-8.5 8.5a2 2 0 0 1-3-3L12 7',
+  briefcase: 'M4 8h16v11H4V8Zm5 0V5h6v3M4 13h16',
+  dots: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
+  stop: 'M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5ZM8 12h8',
+  flag: 'M6 21V4h11l-2 4 2 4H6',
+  check: 'M4 12.5 9.5 18 20 6.5',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7m0 2.5v.01',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-14v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z',
+  back: 'M10 5 3 12l7 7M3 12h18',
+  walk: 'M14 5 21 12l-7 7M21 12H3',
+  sos: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v6m0 3.5v.01',
 };
+/** The same pictures for the map, which is not drawn by React. */
+export const iconSvg = (name: string): string => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#12191d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name] ?? ''}"/></svg>`;
+
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -101,13 +125,21 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   );
 }
 
-export function Chips<T extends string>({ label, options, value, onChange }: { label: string; options: ReadonlyArray<readonly [T, string]>; value: T; onChange: (v: T) => void }) {
+/** Pictures for things people choose between, so that nobody has to read every word. */
+export const PICTURE: Record<string, string> = {
+  Fire: 'fire', Search: 'search', 'Break-in': 'lock', Collapse: 'building', Flood: 'water', Other: 'dots',
+  'Drone team': 'drone', Police: 'shield', Medical: 'medical', 'Site staff': 'helmet', 'Utility / hazmat': 'tool', 'Search team': 'search', Management: 'briefcase',
+  hazard: 'warn', nogo: 'stop', staging: 'flag', person: 'person', search: 'search', place: 'pin',
+};
+
+export function Chips<T extends string>({ label, options, value, onChange, tiles = false }: { label: string; options: ReadonlyArray<readonly [T, string]>; value: T; onChange: (v: T) => void; tiles?: boolean }) {
   return (
     <div className="field" role="radiogroup" aria-label={label}>
       <span>{label}</span>
-      <div className="chips">
+      <div className={tiles ? 'chips tiles' : 'chips'}>
       {options.map(([v, name]) => (
         <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}>
+          {PICTURE[v] && <Icon name={PICTURE[v]} size={tiles ? 26 : 18} />}
           {name}
         </button>
       ))}

@@ -21,7 +21,7 @@ export type Sheet =
   | { type: 'mark'; shape: 'point' | 'line' | 'area'; points: LatLng[]; editing?: string }
   | { type: 'request'; ref: Ref; kind: 'look' | 'follow' }
   | { type: 'person' | 'markinfo'; id: string }
-  | { type: 'photo' | 'invite' | 'end' | 'leave' | 'handover' }
+  | { type: 'photo' | 'invite' | 'end' | 'leave' | 'handover' | 'help' }
   | { type: 'scene'; at: LatLng };
 export type Tab = 'map' | 'talk' | 'drones' | 'people' | 'brief' | 'timeline';
 
@@ -50,6 +50,8 @@ export interface RoomState {
   about: Ref | null;
   to: string;
   location: 'asking' | 'gps' | 'manual' | 'off';
+  /** Short confirmation, shown for a moment. */
+  toast: { text: string; seq: number } | null;
   set: (patch: Partial<RoomState>) => void;
 }
 
@@ -75,6 +77,7 @@ const initial = {
   about: null,
   to: 'all',
   location: 'asking' as const,
+  toast: null,
 };
 
 export const useRoom = create<RoomState>((set) => ({ ...initial, set }));
@@ -217,6 +220,21 @@ export function dropPending(actionId: string): void {
   saveOutbox(useRoom.getState().outbox.filter((p) => p.actionId !== actionId));
 }
 
+/** Said only after the server has recorded it, so it is never a promise. */
+const DONE: Partial<Record<ActionType, string>> = {
+  'mark.add': 'On the shared map now',
+  'mark.change': 'Moved on the shared map',
+  'mark.remove': 'Removed from the shared map',
+  'scene.set': 'Incident area updated',
+  'request.make': 'Your request is in the drone team’s list',
+  'message.ack': 'Your answer is recorded',
+  'owner.handover': 'Handed over',
+};
+export const notify = (text: string): void => {
+  const s = useRoom.getState();
+  s.set({ toast: { text, seq: (s.toast?.seq ?? 0) + 1 } });
+};
+
 async function flush(): Promise<void> {
   if (flushing) return;
   flushing = true;
@@ -232,8 +250,11 @@ async function flush(): Promise<void> {
         return; // No answer. It stays in the outbox and is tried again.
       }
       const { outbox } = useRoom.getState();
-      if (reply.ok) saveOutbox(outbox.filter((p) => p.actionId !== next.actionId));
-      else saveOutbox(outbox.map((p) => (p.actionId === next.actionId ? { ...p, error: reply.error ?? 'Not accepted' } : p)));
+      if (reply.ok) {
+        saveOutbox(outbox.filter((p) => p.actionId !== next.actionId));
+        const done = DONE[next.type];
+        if (done) notify(done);
+      } else saveOutbox(outbox.map((p) => (p.actionId === next.actionId ? { ...p, error: reply.error ?? 'Not accepted' } : p)));
     }
   } finally {
     flushing = false;

@@ -1,9 +1,10 @@
 import { createRequire } from 'node:module';
-import { rng, sleep } from '../env.js';
+import { metres, rng, sleep } from '../env.js';
 import { flat } from '../kit.js';
 import type { Case, Scenario } from '../kit.js';
 import { WORDS } from '../person.js';
 import type { Person } from '../person.js';
+import { circle } from './command.js';
 
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
@@ -26,6 +27,8 @@ export async function overlaps(p: Person): Promise<string[]> {
     };
     for (const e of front.querySelectorAll('button, h1, h2, h3, h4, p, li, dt, dd, label, input, [role=status], [role=tab]')) {
       if (e.closest('.map') || !words(e)) continue;
+      // A note that lets taps through cannot be found by asking what a tap would hit.
+      if (getComputedStyle(e).pointerEvents === 'none') continue;
       const v = seen(e);
       if (!v) continue;
       for (const x of [v.l + 4, (v.l + v.r) / 2, v.r - 4]) {
@@ -101,6 +104,78 @@ export async function always(c: Case): Promise<void> {
 
 export const broad: Scenario[] = [
   {
+    id: 'first-time',
+    story: 'Someone who has never seen the product starts an incident on a tablet by tapping the map, and finds their way.',
+    async run(c) {
+      const boss = await c.person('Nila Joshi', 'tablet', c.at(0, 0));
+      const { page } = boss;
+      await boss.signInAsOperator();
+      await page.getByRole('checkbox').first().waitFor();
+      await screenCheck(c, boss, 'Start');
+      const name = `Smoke in the canteen ${c.tag}`;
+      await page.getByRole('radio', { name: 'Fire', exact: true }).click();
+      await page.getByLabel(/what is happening/i).fill(name);
+      await page.getByLabel(/your name/i).fill(boss.name);
+      await page.getByRole('button', { name: /where i am/i }).click();
+      const field = page.getByRole('textbox', { name: /position/i });
+      const read = async (): Promise<[number, number]> => (await field.inputValue()).split(',').map(Number) as [number, number];
+      await c.expect({ that: '“Where I am” fills in the place the device reports', area: 'Map and geospatial', req: 'FR-1.1' }, 5000, async () => {
+        const [lat, lng] = await read();
+        const m = metres(c.at(0, 0), { lat, lng });
+        return { ok: m < 5, saw: `${m.toFixed(0)} m off` };
+      });
+      await sleep(600);
+      // The satellite picture says where to put the finger, so this does not depend on the product's own numbers.
+      const target = c.at(60, 40);
+      const { x, y } = await boss.map.pixel(target);
+      await page.touchscreen.tap(x, y);
+      await sleep(400);
+      const [lat, lng] = await read();
+      const tapped = { lat, lng };
+      const off = metres(target, tapped);
+      await c.record({ that: 'Tapping the start map picks the place under the finger', area: 'Map and geospatial', req: 'FR-1.1' }, off < 5, `${off.toFixed(1)} m off`);
+      await page.getByRole('button', { name: /choose none/i }).click();
+      await page.getByRole('button', { name: /start incident/i }).click();
+      await boss.inside();
+      boss.did('starts the incident by tapping the map');
+      await c.expect({ that: 'The incident area is where it was tapped before the start', area: 'Map and geospatial', req: 'FR-2.4' }, 6000, async () => {
+        const drawn = await circle(boss);
+        if (!drawn) return { ok: false, saw: 'no incident area on the map' };
+        const m = metres(target, drawn.at);
+        return { ok: m < 15, saw: `${m.toFixed(0)} m from the tapped place` };
+      });
+      await c.record({ that: 'A newcomer is told what they can do first', area: 'Usability', req: 'General' }, await page.getByRole('region', { name: /first steps/i }).isVisible(), 'first steps on an empty incident');
+      await screenCheck(c, boss, 'Empty incident');
+      const link = await boss.inviteLink();
+      const guest = await c.person('Omar Ali', 'phone', c.at(30, 20));
+      await guest.join(link, 'Medical');
+      await guest.go('Talk');
+      const onMyWay = guest.page.getByRole('group', { name: /quick messages/i }).getByRole('button').last();
+      await onMyWay.tap();
+      await sleep(1500);
+      const early = (await boss.about('On my way')).length;
+      await onMyWay.tap();
+      await c.expect({ that: 'A quick message goes out on the second tap, not on the first', area: 'Usability', req: 'FR-4.2' }, 5000, async () => {
+        const n = (await boss.about('On my way')).length;
+        return { ok: early === 0 && n === 1, saw: `${early} after one tap, ${n} after two` };
+      });
+      await boss.mark('Place', [c.at(20, -20)], 'Meeting point');
+      await c.expect({ that: 'The person is told that their mark arrived', area: 'Usability', req: 'FR-4.3' }, 2500, async () => {
+        const s = await page.getByRole('status', { name: 'Confirmation' }).innerText();
+        return { ok: /on the shared map now/i.test(s), saw: s || 'nothing said' };
+      });
+      await boss.go('Drones');
+      await sleep(250);
+      await screenCheck(c, boss, 'Drones');
+      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('menuitem', { name: /how this works/i }).click();
+      const help = flat(await page.getByRole('dialog').innerText());
+      await c.record({ that: 'The five freshness words are explained in the product', area: 'Usability', req: 'NFR-8.1' }, ['Live', 'Delayed', 'Stale', 'Disconnected', 'Unavailable'].every((w) => help.includes(w)), help.slice(0, 80));
+      await screenCheck(c, boss, 'Help');
+      await boss.close();
+    },
+  },
+  {
     id: 'every-screen',
     story: 'A volunteer with an old small phone and a manager at a desk go through every screen.',
     async run(c) {
@@ -162,6 +237,12 @@ export const broad: Scenario[] = [
           took.push(Date.now() - t0);
         }));
       }
+      const toGroup = `Searchers, take the footbridge ${c.tag}`;
+      await boss.say(toGroup, { to: 'Search team' });
+      await c.expect({ that: 'A message to a group reaches every one of its members', area: 'Real-time and multi-user', req: 'FR-4.2' }, 5000, async () => {
+        const without = (await Promise.all(crowd.map(async (p) => ((await p.about(toGroup)).length === 1 ? '' : p.name)))).filter(Boolean);
+        return { ok: !without.length, saw: without.length ? `it did not reach ${without.join(', ')}` : 'all eight have it, once' };
+      });
       const slow = Math.max(...took);
       await c.record({ that: 'With nine people in, a message reaches all of them within two seconds', area: 'Performance', req: 'NFR-8.3' }, slow < 2000, `slowest ${(slow / 1000).toFixed(1)} s`);
       await c.expect({ that: 'Everyone is on the list, once', area: 'Real-time and multi-user', req: 'FR-1.4' }, 3000, async () => {

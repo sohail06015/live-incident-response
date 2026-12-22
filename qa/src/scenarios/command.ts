@@ -10,7 +10,7 @@ const seconds = (s: string): number => {
   return n('h') * 3600 + n('m') * 60 + n('s');
 };
 /** Middle and radius of the incident circle as drawn. */
-async function circle(p: Person): Promise<{ at: Pt; radius: number } | null> {
+export async function circle(p: Person): Promise<{ at: Pt; radius: number } | null> {
   await p.go('Map');
   const el = p.page.locator('.map path').and(p.page.getByLabel(/^incident area/i));
   const r = (await el.count()) === 1 ? await el.boundingBox() : null;
@@ -97,7 +97,7 @@ export const command: Scenario[] = [
         return { ok: /has ended/i.test(s), saw: s.slice(0, 80) };
       });
       await boss.signInAsOperator();
-      await boss.page.getByRole('link', { name: new RegExp(`Market ${c.tag}`) }).click();
+      await boss.openRecord(`Market ${c.tag}`);
       await boss.page.getByRole('button', { name: 'Everything' }).click();
       const rows = (await boss.page.getByRole('list', { name: 'Record' }).locator('> li').allInnerTexts()).map(flat);
       const once: Array<[string, RegExp]> = [

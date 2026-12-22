@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { APP, OPERATOR_KEY, WORLD, sleep } from '../env.js';
 import { flat, one } from '../kit.js';
 import type { Case, Scenario } from '../kit.js';
 import type { Person } from '../person.js';
 
 /** Opens the same live connection again from outside the browser, with what the person's device once sent. */
-async function replaySocket(p: Person, forMs: number): Promise<string[]> {
+export async function replaySocket(p: Person, forMs: number): Promise<string[]> {
   const got: string[] = [];
   const url = p.socketUrl.replace(/([?&])sid=[^&]*/, '$1');
   const hello = p.said.find((m) => m.startsWith('40'));
@@ -102,9 +103,13 @@ export const trust: Scenario[] = [
         return { ok: /ended|can.t join/i.test(s) && !(await guest.page.getByLabel(/your name/i).count()), saw: s.slice(0, 100) };
       });
 
+      // The page may refuse while the server would still say yes.
+      const knock = await fetch(`${APP}/api/incident/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invite: link.split('#')[1], name: 'Late Guest', role: 'Fire', joinKey: `late-${c.tag}-${'x'.repeat(16)}` }) });
+      await c.record({ that: 'The server lets nobody in with the link after the end', area: 'Security and permissions', req: 'FR-1.5' }, !knock.ok, `it answers ${knock.status} ${(await knock.text()).slice(0, 80)}`);
+
       await boss.signInAsOperator();
       boss.did('opens the closed record');
-      await boss.page.getByRole('link', { name: new RegExp(name) }).click();
+      await boss.openRecord(name);
       const log = boss.page.getByRole('list', { name: 'Record' });
       await log.waitFor();
       await boss.page.getByRole('button', { name: 'Everything' }).click();
@@ -129,6 +134,9 @@ export const trust: Scenario[] = [
       await c.record({ that: 'The record gives the right time, by the clock on the wall', area: 'Audit and history', req: 'NFR-8.5' }, Math.abs(noted - written) < 5000, `the order was given at ${new Date(written).toLocaleTimeString('en-GB')}, the record says ${said?.[0] ?? 'nothing'}`);
       const times = rows.map((r) => r.match(/\d\d:\d\d:\d\d/)?.[0] ?? '');
       await c.record({ that: 'Everything has a time and is in order', area: 'Audit and history', req: 'NFR-8.5' }, times.every((t, i) => t && (!i || t >= times[i - 1] || times[i - 1] > '23:5')), `${times.length} entries, ${times[0]} to ${times.at(-1)}`);
+      const [file] = await Promise.all([boss.page.waitForEvent('download'), boss.page.getByRole('button', { name: /download record/i }).click()]);
+      const saved = JSON.parse(readFileSync(await file.path(), 'utf8')) as { events: Array<{ type: string }> };
+      await c.record({ that: 'The downloaded record is complete, up to the end', area: 'Audit and history', req: 'FR-5.3' }, saved.events.at(-1)?.type === 'incident.ended' && saved.events.length >= rows.length, `${saved.events.length} entries in the file, ${rows.length} on the screen, the last one is ${saved.events.at(-1)?.type}`);
       const know = boss.page.getByText(/what was known at/i);
       const onMap = () => boss.page.locator('.map').getByLabel(new RegExp(mark)).count();
       boss.did('goes to the moment Dev Shah joined, before the order');

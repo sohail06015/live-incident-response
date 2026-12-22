@@ -134,7 +134,9 @@ export function operatorRouter(hub: IncidentHub, tap: TelemetryTap, operatorKey:
 
   r.get('/drones', handle(() => ({
     drones: [...tap.devices.values()].filter((d) => d.type === 'drone').map((d) => {
-      const p = tap.get<{ position?: { latitude: number; longitude: number } }>(d.id, 'global_position')?.v.position;
+      const gp = tap.get<{ position?: { latitude: number; longitude: number }; home_position?: { latitude: number; longitude: number } }>(d.id, 'global_position')?.v;
+      // Where it lives, not where it is: a drone that is out flying says nothing about where the site is.
+      const p = gp?.home_position ?? gp?.position;
       return { id: d.id, name: d.name, at: p ? { lat: p.latitude, lng: p.longitude } : undefined };
     }),
   })));

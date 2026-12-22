@@ -6,6 +6,7 @@ import { call, uid } from '../net/api';
 import { act, myPosition, sessionHeader, show, useRoom } from '../net/room';
 import type { Sheet } from '../net/room';
 import { Chips, Dialog, FreshChip, Icon, clockTime, useFresh } from './bits';
+import { whereabouts } from './Side';
 
 export function Sheets() {
   const sheet = useRoom((s) => s.sheet);
@@ -28,6 +29,8 @@ export function Sheets() {
       return <InviteSheet close={close} />;
     case 'scene':
       return <SceneSheet at={sheet.at} close={close} />;
+    case 'help':
+      return <HelpSheet close={close} />;
     default:
       return <ConfirmSheet type={sheet.type} close={close} />;
   }
@@ -42,22 +45,32 @@ function PlaceSheet({ at, close }: { at: LatLng; close: () => void }) {
   const { set } = useRoom.getState();
   const ref: Ref = { kind: 'place', label: nameOf(at), at };
   return (
-    <Dialog title="This place" onClose={close}>
-      <p className="hint">{coord(at)}</p>
+    <Dialog title="What about this place?" onClose={close}>
+      <p className="hint">{whereabouts(at, useRoom.getState().incident)} ({coord(at)})</p>
       <div className="stack">
         <button type="button" className="primary" onClick={() => set({ sheet: { type: 'mark', shape: 'point', points: [at] } })}>
-          Mark it for everyone
+          <Icon name="pin" size={18} /> Mark it for everyone
         </button>
         <button type="button" onClick={() => set({ sheet: { type: 'request', kind: 'look', ref } })}>
-          Ask the drone team to look here
+          <Icon name="eye" size={18} /> Ask the drone team to look here
         </button>
         <button type="button" onClick={() => set({ sheet: null, about: ref, tab: 'talk' })}>
-          Send a message about it
+          <Icon name="talk" size={18} /> Send a message about it
         </button>
       </div>
     </Dialog>
   );
 }
+
+/** Names people use anyway. One tap instead of typing with gloves on. */
+const NAMES: Partial<Record<MarkKind, string[]>> = {
+  hazard: ['Fire', 'Smoke', 'Gas', 'Live wire', 'Glass'],
+  nogo: ['Keep out', 'May collapse', 'Gas', 'Fire'],
+  staging: ['Meeting point', 'First aid', 'Vehicles', 'Water'],
+  person: ['Needs help', 'Safe', 'Trapped'],
+  search: ['Searched', 'Search next'],
+  place: ['Entrance', 'Hydrant', 'Stairs', 'Gate'],
+};
 
 function MarkSheet({ sheet, close }: { sheet: Extract<Sheet, { type: 'mark' }>; close: () => void }) {
   const old = useRoom.getState().incident.marks[sheet.editing ?? ''];
@@ -80,6 +93,15 @@ function MarkSheet({ sheet, close }: { sheet: Extract<Sheet, { type: 'mark' }>; 
         }}
       >
         {!old && <Chips label="What is it" options={Object.entries(MARK_KINDS) as Array<[MarkKind, string]>} value={kind} onChange={setKind} />}
+        {!old && (
+          <div className="chips names" role="group" aria-label="Common names">
+            {NAMES[kind]?.map((n) => (
+              <button key={n} type="button" aria-pressed={label === n} onClick={() => setLabel(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+        )}
         <label>
           Name everyone will see
           <input data-autofocus value={label} maxLength={60} placeholder={kind === 'nogo' ? 'Nobody past this line' : 'Tank 3, venting'} onChange={(e) => setLabel(e.target.value)} />
@@ -305,8 +327,56 @@ function InviteSheet({ close }: { close: () => void }) {
             Share…
           </button>
         )}
+        <a className="button" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${incident.name}. Join here: ${link}`)}`}>
+          WhatsApp
+        </a>
       </div>
+      {/^(localhost|127\.)/.test(location.hostname) && <p className="note">This is a test address: the link only opens on this computer. For phones, open this page through the computer’s network address.</p>}
+      <p className="hint">Next to you? Let them scan this with their camera.</p>
       <div className="qr" role="img" aria-label="QR code for the invite link" dangerouslySetInnerHTML={{ __html: qr }} />
+    </Dialog>
+  );
+}
+
+function HelpSheet({ close }: { close: () => void }) {
+  const rows: Array<[string, string, string]> = [
+    ['map', 'The map is the same for everyone', 'What you mark shows up on every screen at once. Tap anything on it to do something with it.'],
+    ['talk', 'Talk to all, a group or one person', 'Choose who under “To”. Without signal your message waits, and goes out by itself.'],
+    ['warn', '“Must confirm” is for orders', 'It fills their screen until they tap “Got it”. You see by name who has not.'],
+    ['drone', 'Look through the drones', 'Open Drones for the live picture. Anyone can ask for a look at a place.'],
+    ['brief', 'Just arrived? Read Brief', 'Where it is, what is dangerous and the last orders, on one page.'],
+  ];
+  const words: Array<['live' | 'delayed' | 'stale' | 'disconnected' | 'unavailable', string]> = [
+    ['live', 'this is how it is now'],
+    ['delayed', 'a few seconds behind'],
+    ['stale', 'old, nothing new is coming'],
+    ['disconnected', 'the connection is gone'],
+    ['unavailable', 'nothing was ever sent'],
+  ];
+  return (
+    <Dialog title="How this works" onClose={close}>
+      <ul className="help">
+        {rows.map(([icon, head, text]) => (
+          <li key={head}>
+            <Icon name={icon} size={22} />
+            <span>
+              <strong>{head}</strong>
+              <small>{text}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <h3>Can I trust what I see?</h3>
+      <ul className="legend">
+        {words.map(([w, text]) => (
+          <li key={w}>
+            <FreshChip state={w} /> {text}
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="primary" onClick={close}>
+        Got it
+      </button>
     </Dialog>
   );
 }

@@ -90,6 +90,15 @@ export const drones: Scenario[] = [
         const wrong = (await Promise.all([['Position', 'global_position'], ['Battery', 'battery'], ['Attitude', 'attitude']].map(([t, attr]) => invented(c, pilot, a, idA, t, attr)))).flat();
         return { ok: !wrong.length, saw: wrong.length ? `the drone never reported: ${wrong.join('; ')}` : 'position, battery and attitude agree with the raw feed' };
       });
+      await c.expect({ that: 'The speed shown is how fast the drone really moves, in the unit it says', area: 'Telemetry', req: 'FR-3.2' }, 14_000, async () => {
+        const from = await c.world.drone(idA);
+        const t0 = Date.now();
+        await sleep(1500);
+        const [to, shown] = [await c.world.drone(idA), number(await pilot.block(a, 'Position'), 'Speed')];
+        const real = metres({ lat: from.latitude, lng: from.longitude }, { lat: to.latitude, lng: to.longitude }) / ((Date.now() - t0) / 1000);
+        // Hovering proves nothing: zero is zero in every unit.
+        return { ok: real > 3 && Math.abs(shown - real) < 3, saw: `shows ${shown} m/s, it covers ${real.toFixed(1)} m each second` };
+      });
       await c.expect({ that: 'The height written on the map is the height above the ground', area: 'Map and geospatial', req: 'FR-2.3' }, 4000, async () => {
         const [s, d] = [await pilot.map.label(new RegExp(`^${a}`)), await c.world.drone(idA)];
         return { ok: Math.abs(Number(s.match(/(-?\d+) m\b/)?.[1] ?? NaN) - d.height) < 8, saw: `the map says “${s}”, the simulator says ${d.height.toFixed(0)} m` };

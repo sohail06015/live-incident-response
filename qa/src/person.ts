@@ -3,9 +3,10 @@ import { APP, OPERATOR_KEY, sleep } from './env.js';
 import type { Pt } from './env.js';
 import { MapLens } from './lenses.js';
 
-export type Device = 'desktop' | 'phone' | 'small phone';
+export type Device = 'desktop' | 'tablet' | 'phone' | 'small phone';
 const VIEW: Record<Device, { width: number; height: number }> = {
   desktop: { width: 1440, height: 900 },
+  tablet: { width: 820, height: 1100 },
   phone: { width: 390, height: 844 },
   'small phone': { width: 320, height: 568 },
 };
@@ -54,8 +55,10 @@ export class Person {
       hasTouch: mobile,
       isMobile: mobile,
       deviceScaleFactor: 1,
+      // Desks in daylight, phones at night: both looks of the product get used in every run.
+      colorScheme: device === 'desktop' || device === 'tablet' ? 'light' : 'dark',
       locale: 'en-GB',
-      acceptDownloads: false,
+      acceptDownloads: true,
       ...(at ? { geolocation: { latitude: at.lat, longitude: at.lng, accuracy: 5 }, permissions: ['geolocation'] } : {}),
     });
     // The TypeScript runner wraps functions in a helper that pages do not have.
@@ -133,6 +136,11 @@ export class Person {
     await this.page.goto(this.lastUrl);
     await this.inside();
   }
+  /** Goes into a cellar: the phone still has signal but no longer knows where it is. */
+  async losePosition(): Promise<void> {
+    this.did('loses the position, not the signal');
+    await this.ctx.setGeolocation(null);
+  }
   private lastUrl = '';
   async walkTo(at: Pt): Promise<void> {
     this.did(`walks to ${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`);
@@ -164,6 +172,15 @@ export class Person {
     await page.getByRole('button', { name: /start incident/i }).click();
     return this.inviteLink();
   }
+  /** Finds a closed incident in the list, by typing its name when the list is long. */
+  async openRecord(name: string): Promise<void> {
+    this.did(`looks for the closed record “${name}”`);
+    const link = this.page.getByRole('list', { name: 'Closed records' }).getByRole('link', { name: rx(name) });
+    await this.page.getByRole('list', { name: 'Closed records' }).getByRole('link').first().waitFor();
+    const find = this.page.getByRole('textbox', { name: /find in closed/i });
+    if (await find.count()) await find.fill(name);
+    await link.click();
+  }
   async inviteLink(): Promise<string> {
     await this.page.getByRole('button', { name: /invite/i }).click();
     const link = await this.page.getByRole('textbox', { name: /invite link/i }).inputValue();
@@ -191,8 +208,9 @@ export class Person {
 
   // --- Looking around --------------------------------------------------------
   async go(tab: 'Map' | 'Talk' | 'Drones' | 'People' | 'Brief'): Promise<void> {
-    if (this.device === 'desktop' && (tab === 'Map' || tab === 'People')) return;
+    // Where there is room for it, the map or the list is simply there and has no tab.
     const t = this.page.getByRole('tab', { name: new RegExp(`^${tab}`) });
+    if (this.device !== 'phone' && this.device !== 'small phone' && !(await t.count())) return;
     if ((await t.getAttribute('aria-selected')) !== 'true') await t.click();
   }
   async peopleHere(): Promise<string[]> {
@@ -215,6 +233,9 @@ export class Person {
     this.did(`opens ${name}`);
     await this.go('Drones');
     await this.page.getByRole('list', { name: 'Drones' }).getByRole('button', { name: rx(name) }).click();
+    const all = this.drone(name).getByText('Everything this drone reports');
+    await all.waitFor();
+    if (!(await all.evaluate((e) => e.closest('details')?.open))) await all.click();
   }
   drone(name: string): Locator {
     return this.page.getByRole('region', { name: rx(`${name} details`) });

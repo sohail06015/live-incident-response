@@ -4,7 +4,7 @@ import type { Role } from '@cockpit/protocol';
 import { call, store, uid } from '../net/api';
 import { bug } from '../net/flags';
 import { go } from '../nav';
-import { Chips } from '../ui/bits';
+import { Chips, Icon } from '../ui/bits';
 
 interface Peek {
   incidentId: string;
@@ -21,7 +21,7 @@ export function Join({ invite }: { invite: string }) {
   const [error, setError] = useState('');
   const [name, setName] = useState(store.get<{ name: string }>('me')?.name ?? '');
   const [org, setOrg] = useState(store.get<{ org: string }>('me')?.org ?? '');
-  const [role, setRole] = useState<Role>(store.get<{ role: Role }>('me')?.role ?? 'Fire');
+  const [role, setRole] = useState<Role>(store.get<{ role: Role }>('me')?.role ?? 'Other');
   const [joining, setJoining] = useState(false);
 
   useEffect(() => {
@@ -76,7 +76,9 @@ export function Join({ invite }: { invite: string }) {
     <main className="join">
       <p className="kind">{peek.kind}, running for {ageText(peek.now - peek.startedAt)}</p>
       <h1>{peek.name}</h1>
-      <p>{peek.people} {peek.people === 1 ? 'person is' : 'people are'} already in. Tell them who you are.</p>
+      <p>
+        {peek.people} {peek.people === 1 ? 'person is' : 'people are'} already in. Tell them who you are and you are in. No account, no password.
+      </p>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -88,7 +90,7 @@ export function Join({ invite }: { invite: string }) {
           Your name
           <input value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} />
         </label>
-        <Chips label="Your role" options={ROLES.map((r) => [r, r] as const)} value={role} onChange={setRole} />
+        <Chips tiles label="Your role" options={ROLES.map((r) => [r, r] as const)} value={role} onChange={setRole} />
         <label>
           Organisation or crew (optional)
           <input value={org} maxLength={60} autoComplete="organization" onChange={(e) => setOrg(e.target.value)} />
@@ -101,7 +103,14 @@ export function Join({ invite }: { invite: string }) {
         <button type="submit" className="primary big" disabled={!name.trim() || (joining && !bug('join-twice'))}>
           {joining ? 'Joining…' : 'Join now'}
         </button>
-        <p className="hint">Your phone will ask to share your position, so the others know where you are. Everything you do here, private messages included, is kept in the incident’s record.</p>
+        <ul className="promise">
+          <li>
+            <Icon name="pin" size={18} /> Next, your phone asks to share your position. Say yes, so that others can find you.
+          </li>
+          <li>
+            <Icon name="clock" size={18} /> Everything you do here, private messages too, is kept in the incident’s record.
+          </li>
+        </ul>
       </form>
     </main>
   );

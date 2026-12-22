@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ageText } from '@cockpit/protocol';
 import type { LatLng } from '@cockpit/protocol';
 import { ApiError, call, store, uid } from '../net/api';
 import { go } from '../nav';
+import { flipTheme, theme } from '../theme';
+import { Chips, Icon } from '../ui/bits';
+import { Picker } from '../ui/Picker';
 
 const KEY = 'lir:operator';
 export const operatorKey = (): string => sessionStorage.getItem(KEY) ?? '';
@@ -65,7 +69,22 @@ export function Operator() {
   return <NeedsKey>{(key, reject) => <Home apiKey={key} reject={reject} />}</NeedsKey>;
 }
 
-const KINDS = ['Fire', 'Search', 'Break-in', 'Collapse', 'Flood', 'Other'];
+const KINDS = ['Fire', 'Search', 'Break-in', 'Collapse', 'Flood', 'Other'] as const;
+type Kind = (typeof KINDS)[number];
+const EXAMPLE: Record<Kind, string> = {
+  Fire: 'Fire in warehouse 4',
+  Search: 'Missing child near the river',
+  'Break-in': 'Alarm at the north gate',
+  Collapse: 'Roof fell in at hall 2',
+  Flood: 'Water in the lower car park',
+  Other: 'Gas smell behind the canteen',
+};
+
+/** "18.56130, 73.69440", or nothing when it is not a place on Earth. */
+function readPlace(s: string): LatLng | undefined {
+  const [lat, lng, more] = s.split(',').map((x) => (x.trim() ? Number(x) : NaN));
+  return more === undefined && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : undefined;
+}
 
 function Home({ apiKey, reject }: { apiKey: string; reject: () => void }) {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -73,7 +92,9 @@ function Home({ apiKey, reject }: { apiKey: string; reject: () => void }) {
   /** null: every drone there is. */
   const [picked, setPicked] = useState<string[] | null>(null);
   const [name, setName] = useState('');
-  const [kind, setKind] = useState('Fire');
+  const [kind, setKind] = useState<Kind>('Fire');
+  const [locating, setLocating] = useState(false);
+  const [, redraw] = useState(0);
   const [who, setWho] = useState(store.get<string>('operatorname') ?? '');
   const [where, setWhere] = useState('');
   const [busy, setBusy] = useState(false);
@@ -102,11 +123,30 @@ function Home({ apiKey, reject }: { apiKey: string; reject: () => void }) {
   }, [apiKey, reject]);
 
   const chosen = drones.filter((d) => !picked || picked.includes(d.id));
+  const typed = readPlace(where);
+  const center = typed ?? (chosen.find((d) => d.at) ?? drones.find((d) => d.at))?.at;
+  const place = (p: LatLng) => {
+    setWhere(`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`);
+    setError('');
+  };
+  const useMine = () => {
+    setLocating(true);
+    navigator.geolocation?.getCurrentPosition(
+      (p) => {
+        setLocating(false);
+        place({ lat: p.coords.latitude, lng: p.coords.longitude });
+      },
+      () => {
+        setLocating(false);
+        setError('This device did not say where it is. Tap the map instead.');
+      },
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  };
   const start = async () => {
     if (busy || !name.trim() || !who.trim()) return;
-    const typed = where.split(',').map(Number);
-    const center = typed.length === 2 && typed.every(Number.isFinite) ? { lat: typed[0], lng: typed[1] } : chosen.find((d) => d.at)?.at;
-    if (!center) return setError('Enter where it is as latitude, longitude.');
+    if (where.trim() && !typed) return setError('That is not a place we can read. Tap the map instead.');
+    if (!center) return setError('Tap the map where it is happening.');
     setBusy(true);
     setError('');
     store.set('operatorname', who);
@@ -128,36 +168,44 @@ function Home({ apiKey, reject }: { apiKey: string; reject: () => void }) {
   return (
     <main className="home">
       <section>
-        <h1>Start an incident</h1>
+        <header className="pagehead">
+          <h1>Start an incident</h1>
+          <button type="button" className="icon-btn" aria-label={theme() === 'dark' ? 'Light screen' : 'Dark screen'} onClick={() => {
+            flipTheme();
+            redraw((n) => n + 1);
+          }}>
+            <Icon name={theme() === 'dark' ? 'sun' : 'moon'} />
+          </button>
+        </header>
+        <p className="hint">Takes half a minute. Then you get a link to send to everyone who should help.</p>
         <form
-          className="stack"
+          className="stack roomy"
           onSubmit={(e) => {
             e.preventDefault();
             void start();
           }}
         >
+          <Chips tiles label="What kind?" options={KINDS.map((k) => [k, k] as const)} value={kind} onChange={setKind} />
           <label>
             What is happening, and where
-            <input value={name} maxLength={80} placeholder="Fire in warehouse 4" onChange={(e) => setName(e.target.value)} />
+            <input value={name} maxLength={80} placeholder={EXAMPLE[kind]} onChange={(e) => setName(e.target.value)} />
           </label>
-          <div className="two">
-            <label>
-              Kind
-              <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                {KINDS.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Your name
-              <input value={who} maxLength={60} autoComplete="name" onChange={(e) => setWho(e.target.value)} />
-            </label>
-          </div>
           <label>
-            Position (optional)
-            <input value={where} placeholder="Latitude, longitude. Empty: at the first dock" onChange={(e) => setWhere(e.target.value)} />
+            Your name
+            <input value={who} maxLength={60} autoComplete="name" onChange={(e) => setWho(e.target.value)} />
           </label>
+          <div className="field">
+            <span>Tap the map where it is{typed ? '' : '. Now set to the dock'}</span>
+            <Picker at={center} docks={drones.flatMap((d) => (d.at ? [{ name: d.name, at: d.at }] : []))} onPick={place} />
+            <div className="placeline">
+              <input aria-label="Position as latitude, longitude" value={where} inputMode="text" placeholder="or type latitude, longitude" onChange={(e) => setWhere(e.target.value)} />
+              {'geolocation' in navigator && (
+                <button type="button" disabled={locating} onClick={useMine}>
+                  <Icon name="me" size={18} /> {locating ? 'Looking…' : 'Where I am'}
+                </button>
+              )}
+            </div>
+          </div>
           <fieldset>
             <legend>Drones everyone in it will see</legend>
             {drones.length > 1 && (
@@ -185,39 +233,57 @@ function Home({ apiKey, reject }: { apiKey: string; reject: () => void }) {
       <section>
         <h2>Running now</h2>
         {!active.length && <p className="empty">{rows ? 'Nothing is running.' : 'Loading…'}</p>}
-        <ul className="rows">
-          {active.map((r) => (
-            <li key={r.id}>
-              <a className="row" href={`/join#${r.invite}`}>
-                <span className="row-main">
-                  <strong>{r.name}</strong>
-                  <small>
-                    {r.kind} · running {ageText(Date.now() - r.startedAt)} · {r.people} joined
-                  </small>
-                </span>
-                Open
-              </a>
-            </li>
-          ))}
-        </ul>
+        <Short label="Running now" all={active} row={(r) => (
+          <li key={r.id}>
+            <a className="row" href={`/join#${r.invite}`}>
+              <span className="row-main">
+                <strong>{r.name}</strong>
+                <small>
+                  {r.kind} · running {ageText(Date.now() - r.startedAt)} · {r.people} joined
+                </small>
+              </span>
+              Open
+            </a>
+          </li>
+        )} />
         <h2>Closed records</h2>
         {!closed.length && <p className="empty">Ended incidents are listed here for review.</p>}
-        <ul className="rows">
-          {closed.map((r) => (
-            <li key={r.id}>
-              <a className="row" href={`/review/${r.id}`}>
-                <span className="row-main">
-                  <strong>{r.name}</strong>
-                  <small>
-                    {new Date(r.startedAt).toLocaleString()} · lasted {ageText((r.endedAt ?? r.startedAt) - r.startedAt)} · {r.people} took part
-                  </small>
-                </span>
-                Review
-              </a>
-            </li>
-          ))}
-        </ul>
+        <Short label="Closed records" all={closed} row={(r) => (
+          <li key={r.id}>
+            <a className="row" href={`/review/${r.id}`}>
+              <span className="row-main">
+                <strong>{r.name}</strong>
+                <small>
+                  {new Date(r.startedAt).toLocaleString()} · lasted {ageText((r.endedAt ?? r.startedAt) - r.startedAt)} · {r.people} took part
+                </small>
+              </span>
+              Review
+            </a>
+          </li>
+        )} />
       </section>
     </main>
+  );
+}
+
+const FEW = 5;
+/** The newest few. The rest is one tap or a few letters away, so that a long history does not bury today. */
+function Short<T extends { id: string; name: string }>({ label, all, row }: { label: string; all: T[]; row: (r: T) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [find, setFind] = useState('');
+  const hits = all.filter((r) => r.name.toLowerCase().includes(find.trim().toLowerCase()));
+  return (
+    <>
+      {all.length > FEW && <input aria-label={`Find in ${label}`} placeholder="Find by name" value={find} onChange={(e) => setFind(e.target.value)} />}
+      <ul className="rows" aria-label={label}>
+        {(open ? hits : hits.slice(0, FEW)).map(row)}
+      </ul>
+      {find && !hits.length && <p className="empty">Nothing with that name.</p>}
+      {hits.length > FEW && (
+        <button type="button" onClick={() => setOpen(!open)}>
+          {open ? 'Show fewer' : `Show all ${hits.length}`}
+        </button>
+      )}
+    </>
   );
 }

@@ -4,6 +4,7 @@ import type { Case, Scenario } from '../kit.js';
 import { WORDS } from '../person.js';
 import type { Person } from '../person.js';
 import { overlaps } from './broad.js';
+import { replaySocket } from './trust.js';
 
 export const people: Scenario[] = [
   {
@@ -84,18 +85,26 @@ export const people: Scenario[] = [
       await sleep(2500);
       const still = meera.heard.filter((h) => h.at > leftAt + 1000 && h.text.length > 3);
       await c.record({ that: 'Someone who left gets nothing more', area: 'Security and permissions', req: 'FR-1.4' }, !still.length, still.length ? `${still.length} more messages, such as ${still[0].text.slice(0, 120)}` : 'silence on their connection');
+      // Their app hangs up by itself, so ask the server directly: does what their phone once sent still open the door?
+      const inside = (await replaySocket(meera, 1500)).filter((m) => m.startsWith('42') && m.length > 200);
+      await c.record({ that: 'The old key of someone who left opens nothing', area: 'Security and permissions', req: 'NFR-8.4' }, !inside.length, inside.length ? `it still brings in ${inside.length} messages, such as ${inside[0].slice(0, 120)}` : 'refused');
       await meera.join(link, 'Police');
       await c.expect({ that: 'Someone who left can come back with the same link, as the same person', area: 'State and persistence', req: 'FR-1.4' }, 5000, async () => {
         const here = (await boss.peopleHere()).filter((t) => t.includes('Meera')).length;
         const left = (await boss.peopleWhoLeft()).filter((t) => t.includes('Meera')).length;
         return { ok: here === 1 && left === 0, saw: `${here} times present, ${left} times left` };
       });
+      await priya.losePosition();
       await dev.loseSignal();
       await c.expect({ that: 'Someone who drops off is shown as disconnected, which is not the same as left', area: 'Real-time and multi-user', req: 'FR-1.4' }, 20_000, async () => {
         const row = flat((await boss.peopleHere()).find((t) => t.includes('Dev')) ?? 'gone from the list');
         return { ok: /Disconnected/.test(row) && !/\bLive\b/.test(row), saw: row };
       });
       await c.expect({ that: 'The last known place of someone who dropped off stays on the map', area: 'Map and geospatial', req: 'FR-2.2' }, 3000, near('Dev', spots.Dev));
+      await c.expect({ that: 'When a phone no longer knows where it is, its last position is shown as old', area: 'Real-time and multi-user', req: 'NFR-8.1' }, 15_000, async () => {
+        const row = flat((await boss.peopleHere()).find((t) => t.includes('Priya')) ?? 'gone from the list');
+        return { ok: /\b(Delayed|Stale)\b/.test(row), saw: row };
+      });
       await dev.regainSignal();
       await c.expect({ that: 'They come back by themselves when the signal returns', area: 'Network and recovery', req: 'NFR-8.3' }, 12_000, async () => {
         const row = flat((await boss.peopleHere()).find((t) => t.includes('Dev')) ?? 'gone from the list');
@@ -132,10 +141,12 @@ export const people: Scenario[] = [
       const next = `Then wait at the gate ${c.tag}`;
       await boss.say(next, { mustConfirm: true });
       await priya.confirm();
-      await c.expect({ that: 'When orders come one after the other, each one is shown until it is confirmed', area: 'Functional UI', req: 'FR-4.2' }, 4000, async () => {
+      const second = await c.expect({ that: 'When orders come one after the other, each one is shown until it is confirmed', area: 'Functional UI', req: 'FR-4.2' }, 4000, async () => {
         const s = (await priya.order().count()) ? flat(await priya.order().innerText()) : 'no order on the screen';
         return { ok: s.includes(next), saw: s };
       });
+      // What cannot be seen cannot be confirmed, and the rest of the story would only repeat the same complaint.
+      if (!second) return;
       await priya.confirm();
       const sender = async () => flat((await boss.about(text))[0] ?? 'the order is not in the conversation');
       await c.expect({ that: 'The sender can see exactly who has not confirmed', area: 'Usability', req: 'FR-4.2' }, 5000, async () => {
