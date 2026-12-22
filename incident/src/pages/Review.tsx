@@ -14,6 +14,8 @@ interface Record_ {
   integrity: { ok: boolean; count: number; brokenAt?: number };
 }
 
+const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
 export function Review({ id }: { id: string }) {
   return <NeedsKey>{(key, reject) => <Load id={id} apiKey={key} reject={reject} />}</NeedsKey>;
 }
@@ -142,7 +144,7 @@ function Reader({ rec, apiKey, id }: { rec: Record_; apiKey: string; id: string 
           </button>
           <label>
             <span>
-              What was known at <strong>{clockTime(at, true)}</strong>, {ageText(at - start)} in: {Object.values(then.people).filter((p) => p.leftAt === null).length} people, {Object.keys(then.marks).length} marks, {then.messages.length} messages
+              What was known at <strong>{clockTime(at, true)}</strong>, {ageText(at - start)} in: {count(Object.values(then.people).filter((p) => p.leftAt === null).length, 'person', 'people')}, {count(Object.keys(then.marks).length, 'mark')}, {count(then.messages.length, 'message')}
             </span>
             <input type="range" aria-label="Moment" min={start} max={end} step={250} value={at} onChange={(e) => {
               setPlaying(false);
