@@ -240,6 +240,8 @@ a.row { background: var(--panel); color: var(--text); box-shadow: 0 1px 6px #0b3
 .row .fresh { flex-direction: row; flex-wrap: wrap; max-width: 104px; white-space: normal; justify-content: flex-end; }
 .gone.rows { padding: 0; margin: 0; max-width: none; color: var(--muted); }
 .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; background: #dfe7e4; color: #14201f; flex: none; }
+[data-role='Other'] { background: #dfe7e4; }
+[data-role='Management'] { background: #dccfff; }
 [data-role='Fire'] { background: #ffb3a7; }
 [data-role='Police'] { background: #b9ccff; }
 [data-role='Medical'] { background: #ffd9ef; }
@@ -357,7 +359,7 @@ figcaption { display: flex; justify-content: space-between; gap: 10px; padding-t
 .message { position: relative; }
 .message:has(.face) { padding-left: 54px; }
 .face { position: absolute; left: 11px; top: 11px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #14201f; font: 650 0.75rem/1 system-ui, sans-serif; }
-.face:not([data-role]), .face[data-role='Other'], .face[data-role='Management'] { background: #dfe7e4; }
+.face:not([data-role]) { background: #dfe7e4; }
 .face::before { content: attr(data-i); }
 .feed .mine { margin-left: 24px; }
 

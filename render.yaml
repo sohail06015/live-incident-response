@@ -9,3 +9,9 @@ services:
     dockerContext: .
     healthCheckPath: /api/incident/build
     autoDeploy: true
+    # Every deploy clears the running incidents, so documents alone do not cause one.
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - qa/**
+        - '**/*.md'

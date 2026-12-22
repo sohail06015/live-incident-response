@@ -104,8 +104,8 @@ async function gather(name: string, kind: string, drones: string[], heard: (c: C
     const r = await call<{ session: string }>('/api/incident/join', { invite: made.invite, name: who, org: 'Simulated', role, joinKey: randomUUID() });
     return new Actor(r.session, place, () => undefined).ready();
   };
-  const boss = await new Actor(made.session, at(-20, -95), track).ready();
-  const pilot = await enter('Kabir Sen', 'Drone team', at(-8, -80));
+  const boss = await new Actor(made.session, at(-150, -110), track).ready();
+  const pilot = await enter('Kabir Sen', 'Drone team', at(20, -90));
   const fire = await enter('Priya Nair', 'Fire', at(95, -40));
   const medic = await enter('Dev Shah', 'Medical', at(-100, -45));
   crew = { boss, pilot, fire, medic, visitors };
