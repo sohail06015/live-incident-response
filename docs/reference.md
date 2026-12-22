@@ -16,7 +16,7 @@ automatically. The defaults work.
 | `MAP_TERRAIN` | `world` | `world` loads Cesium World Terrain (falls back to flat if it cannot load); `flat` uses the ellipsoid. |
 | `CESIUM_ION_TOKEN` | empty | Optional Cesium ion token for World Terrain. Empty uses the token bundled with CesiumJS. |
 | `VIDEO_AUTOSTART` | `true` | Start one video stream per drone at boot. |
-| `OPERATOR_KEY` | `cockpit-demo` | Opens the operator pages of the incident app on port 4020. Change it anywhere but your laptop. |
+| `OPERATOR_KEY` | empty | Empty: anyone who can reach port 4020 can see, join and start incidents and read closed ones (without the private messages of others). Set it to ask for a key first. |
 | `STILL_AFTER_MINUTES` | `10` | The incident app warns when a field participant has not moved for this long. |
 | `API_URL`, `WHEP_URL` | `http://localhost:4000`, `http://localhost:8889` | What the browser calls. Change only if ports change. |
 

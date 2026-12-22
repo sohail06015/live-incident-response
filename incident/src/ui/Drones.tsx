@@ -195,14 +195,14 @@ function AtAGlance({ attrs, fresh }: { attrs: Record<string, Sample>; fresh: (n:
             <small>{typeof mins === 'number' ? `enough for about ${Math.max(1, Math.round(mins / 60))} min` : 'time left not known'}</small>
           </dd>
         </div>
-        <div className={old('global_position')}>
+        <div className={`g-height${old('global_position')}`}>
           <dt>Height</dt>
           <dd>
             <strong>{height === undefined ? 'Not known' : `${Math.round(height)} m`}</strong>
             <small>above the ground</small>
           </dd>
         </div>
-        <div className={old('global_position')}>
+        <div className={`g-away${old('global_position')}`}>
           <dt>Away</dt>
           <dd>
             <strong>{dist === undefined ? 'Not known' : `${Math.round(dist)} m`}</strong>

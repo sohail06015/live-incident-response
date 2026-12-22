@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { APP, OPERATOR_KEY, WORLD, sleep } from '../env.js';
+import { APP, WORLD, sleep } from '../env.js';
 import { flat, one } from '../kit.js';
 import type { Case, Scenario } from '../kit.js';
 import type { Person } from '../person.js';
@@ -60,6 +60,22 @@ export const trust: Scenario[] = [
       });
 
       await doors(c, link);
+
+      // The front page lets anybody read a closed record. Private messages must still be private there.
+      await boss.endIncident();
+      await boss.page.getByText(/has ended/i).first().waitFor();
+      const stranger = await c.person('Zoya Khan', 'phone');
+      const reads = async (p: Person): Promise<string> => {
+        const got: string[] = [];
+        p.page.on('response', (r) => void (/\/record$/.test(r.url()) && r.text().then((t) => got.push(t), () => undefined)));
+        await p.frontPage();
+        await p.openRecord(`Search ${c.tag}`);
+        await p.page.getByRole('button', { name: 'Everything' }).click();
+        await sleep(300);
+        return flat(await p.page.getByRole('list', { name: 'Record' }).innerText()) + got.join('');
+      };
+      const [outside, to, by] = [await reads(stranger), await reads(medic), await reads(boss)];
+      await c.record({ that: 'A closed record shows private messages only to those they were between', area: 'Security and permissions', req: 'NFR-8.4' }, outside.includes(open) && !outside.includes(secret) && to.includes(secret) && by.includes(secret), `a stranger ${outside.includes(secret) ? 'can read it' : 'cannot read it'}, the medic ${to.includes(secret) ? 'can' : 'cannot'}, the sender ${by.includes(secret) ? 'can' : 'cannot'}`);
     },
   },
   {
@@ -107,7 +123,7 @@ export const trust: Scenario[] = [
       const knock = await fetch(`${APP}/api/incident/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invite: link.split('#')[1], name: 'Late Guest', role: 'Fire', joinKey: `late-${c.tag}-${'x'.repeat(16)}` }) });
       await c.record({ that: 'The server lets nobody in with the link after the end', area: 'Security and permissions', req: 'FR-1.5' }, !knock.ok, `it answers ${knock.status} ${(await knock.text()).slice(0, 80)}`);
 
-      await boss.signInAsOperator();
+      await boss.frontPage();
       boss.did('opens the closed record');
       await boss.openRecord(name);
       const log = boss.page.getByRole('list', { name: 'Record' });
@@ -160,11 +176,13 @@ export const trust: Scenario[] = [
 
 /** What an outsider can reach from the address the link points to. */
 async function doors(c: Case, link: string): Promise<void> {
+  // The front page is open on purpose. What people say and do inside a running incident is not.
+  const { incidentId } = (await (await fetch(`${APP}/api/incident/peek`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invite: link.split('#')[1] }) })).json()) as { incidentId: string };
   const tries: Array<[string, () => Promise<Response>]> = [
     ['the simulator controls', () => fetch(`${APP}/api/control/state`)],
     ['the list of all devices', () => fetch(`${APP}/api/devices`)],
     ['the lab switches', () => fetch(`${APP}/api/lab/bugs`)],
-    ['the list of incidents without the key', () => fetch(`${APP}/api/operator/incidents`)],
+    ['the record of a running incident, without joining', () => fetch(`${APP}/api/operator/incidents/${incidentId}/record`)],
     ['a guessed link', () => fetch(`${APP}/api/incident/peek`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invite: `${link.split('#')[1].slice(0, -2)}zz` }) })],
     ['joining with an empty link', () => fetch(`${APP}/api/incident/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invite: '', name: 'X', role: 'Fire', joinKey: 'x'.repeat(20) }) })],
     ['drone video without a session', () => fetch(`${APP}/api/incident/whep/drone-1`, { method: 'POST', headers: { 'content-type': 'application/sdp' }, body: 'v=0' })],
@@ -187,9 +205,8 @@ async function doors(c: Case, link: string): Promise<void> {
     setTimeout(() => (ws.close(), done(got)), 1200);
   });
   if (raw.length) open.push('the raw drone feed');
-  await c.record({ that: 'The address in the link opens this incident and nothing else', area: 'Security and permissions', req: 'NFR-8.4' }, !open.length, open.length ? `an outsider can reach: ${open.join(', ')}` : `${tries.length + 1} doors tried, all closed`);
+  await c.record({ that: 'The link and the front page do not open controls, raw feeds or what is said in a running incident', area: 'Security and permissions', req: 'NFR-8.4' }, !open.length, open.length ? `an outsider can reach: ${open.join(', ')}` : `${tries.length + 1} doors tried, all closed`);
   // If the controls answered nothing at all, the check above would prove little.
   const real = await fetch(`${WORLD}/api/control/state`).then((r) => r.ok, () => false);
-  const keyed = await fetch(`${APP}/api/operator/incidents`, { headers: { 'x-operator-key': OPERATOR_KEY } }).then((r) => r.ok, () => false);
-  if (!real || !keyed) throw new Error('the doors test itself is broken: the same doors do not open for those who may');
+  if (!real || !incidentId) throw new Error('the doors test itself is broken: the same doors do not open for those who may');
 }

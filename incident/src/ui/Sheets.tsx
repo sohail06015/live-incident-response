@@ -358,7 +358,9 @@ function HelpSheet({ close }: { close: () => void }) {
       <ul className="help">
         {rows.map(([icon, head, text]) => (
           <li key={head}>
-            <Icon name={icon} size={22} />
+            <i className={`disc d-${icon}`}>
+              <Icon name={icon} size={20} />
+            </i>
             <span>
               <strong>{head}</strong>
               <small>{text}</small>
@@ -449,7 +451,7 @@ function ConfirmSheet({ type, close }: { type: 'end' | 'leave' | 'handover'; clo
     <Dialog title={ending ? 'End the incident?' : 'Leave the incident?'} onClose={close}>
       <p>
         {ending
-          ? `${others.length} ${others.length === 1 ? 'other person loses' : 'other people lose'} access at once, and the link stops working. The record is closed and can only be read by the operator.`
+          ? `${others.length} ${others.length === 1 ? 'other person loses' : 'other people lose'} access at once, and the link stops working. The record closes and stays readable on the front page. Private messages in it stay private to the people they were between and to you.`
           : 'Everyone will see that you left. You can come back with the same link while the incident is running.'}
       </p>
       <div className="actions">

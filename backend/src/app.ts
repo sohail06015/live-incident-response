@@ -96,7 +96,7 @@ export function createApp(opts: AppOptions) {
   app.use(cors({ origin: opts.corsOrigin.includes('*') ? '*' : opts.corsOrigin }));
   // Before the global body parser: photos are larger than its limit.
   app.use('/api/incident', incidentRouter(incidents, tap, gate));
-  app.use('/api/operator', operatorRouter(incidents, tap, opts.operatorKey ?? 'cockpit-demo'));
+  app.use('/api/operator', operatorRouter(incidents, tap, opts.operatorKey ?? ''));
   app.use(express.json());
   app.use((req, _res, next) => {
     if (req.method !== 'GET') console.log(`[backend] ${req.method} ${req.path} from ${req.ip} ua=${(req.get('user-agent') ?? '').slice(0, 40)} ref=${req.get('referer') ?? '-'}`);

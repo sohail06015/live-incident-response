@@ -116,12 +116,15 @@ function sendPhoto(incident: Incident, id: string, res: Response): Response {
   return createReadStream(path).pipe(res) as unknown as Response;
 }
 
-/** The operator's side: start incidents and read closed ones. Needs the operator key on every call. */
+/**
+ * The front page: what is running, start one, read closed ones. In an emergency nobody
+ * should be looking for a password, so it is open. Set OPERATOR_KEY to lock it.
+ */
 export function operatorRouter(hub: IncidentHub, tap: TelemetryTap, operatorKey: string): Router {
   const r = Router();
   const want = Buffer.from(sha256(operatorKey));
   r.use((req: Request, res: Response, next: NextFunction) => {
-    if (timingSafeEqual(Buffer.from(sha256(req.get('x-operator-key') ?? '')), want)) return next();
+    if (!operatorKey || timingSafeEqual(Buffer.from(sha256(req.get('x-operator-key') ?? '')), want)) return next();
     res.status(401).json({ error: 'That operator key is not right.' });
   });
   r.use(json());
@@ -155,7 +158,14 @@ export function operatorRouter(hub: IncidentHub, tap: TelemetryTap, operatorKey:
   r.post('/incidents', handle((req) => hub.create(req.body ?? {})));
   r.get('/incidents/:id/record', handle((req) => {
     const inc = one(req.params.id);
-    return { events: inc.log.events, integrity: inc.log.verify() };
+    if (inc.active) throw new Refused('This incident is still running. Join it to see what happened.', 409);
+    // The page is open, private messages are not: only those they were between, and whoever ran the incident.
+    const reader = inc.log.meta.readers?.[sha256(req.get('x-session') ?? '')];
+    const all = !!operatorKey || reader === inc.state.ownerId;
+    const events = inc.log.events.map((e) =>
+      all || e.type !== 'message.sent' || e.data.to === 'all' || e.actor === reader || (reader && e.data.to.includes(reader)) ? e : { ...e, data: { ...e.data, text: '(private message)', ref: undefined } },
+    );
+    return { events, integrity: inc.log.verify() };
   }));
   r.get('/incidents/:id/photo/:photo', handle((req, res) => sendPhoto(one(req.params.id), req.params.photo, res)));
   return r;

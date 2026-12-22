@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { metres, rng, sleep } from '../env.js';
+import { APP, metres, rng, sleep } from '../env.js';
 import { flat } from '../kit.js';
 import type { Case, Scenario } from '../kit.js';
 import { WORDS } from '../person.js';
@@ -109,13 +109,19 @@ export const broad: Scenario[] = [
     async run(c) {
       const boss = await c.person('Nila Joshi', 'tablet', c.at(0, 0));
       const { page } = boss;
-      await boss.signInAsOperator();
+      await page.goto(APP);
+      await page.getByLabel(/your name/i).waitFor();
+      await screenCheck(c, boss, 'Welcome');
+      const asked = await page.getByRole('textbox').count();
+      await c.record({ that: 'Getting in takes a name and nothing else', area: 'Usability', req: 'FR-1.3' }, asked === 1 && !(await page.locator('input[type=password]').count()), `${asked} field on the first screen`);
+      await boss.frontPage();
+      await screenCheck(c, boss, 'Front page');
+      await boss.startForm();
       await page.getByRole('checkbox').first().waitFor();
       await screenCheck(c, boss, 'Start');
       const name = `Smoke in the canteen ${c.tag}`;
       await page.getByRole('radio', { name: 'Fire', exact: true }).click();
       await page.getByLabel(/what is happening/i).fill(name);
-      await page.getByLabel(/your name/i).fill(boss.name);
       await page.getByRole('button', { name: /where i am/i }).click();
       const field = page.getByRole('textbox', { name: /position/i });
       const read = async (): Promise<[number, number]> => (await field.inputValue()).split(',').map(Number) as [number, number];
@@ -148,6 +154,13 @@ export const broad: Scenario[] = [
       await screenCheck(c, boss, 'Empty incident');
       const link = await boss.inviteLink();
       const guest = await c.person('Omar Ali', 'phone', c.at(30, 20));
+      const visitor = await c.person('Zoya Khan', 'phone', c.at(-30, 20));
+      await visitor.goIn(name);
+      await c.expect({ that: 'Someone without a link finds the incident on the front page and is in with one tap', area: 'End-to-end workflow', req: 'FR-1.3' }, 6000, async () => {
+        const rows = (await boss.peopleHere()).filter((r) => r.includes('Zoya Khan'));
+        return { ok: rows.length === 1, saw: `${rows.length} times on the list` };
+      });
+      await boss.go('Talk');
       await guest.join(link, 'Medical');
       await guest.go('Talk');
       const onMyWay = guest.page.getByRole('group', { name: /quick messages/i }).getByRole('button').last();

@@ -32,13 +32,14 @@ const PATHS: Record<string, string> = {
   helmet: 'M4 16a8 8 0 0 1 16 0M2.5 16h19v3h-19v-3ZM10 8.5V5h4v3.5',
   tool: 'M14 7a4 4 0 0 1 5-3.5L16.5 6l1.5 1.5L20.5 5A4 4 0 0 1 15 10l-8.5 8.5a2 2 0 0 1-3-3L12 7',
   briefcase: 'M4 8h16v11H4V8Zm5 0V5h6v3M4 13h16',
-  dots: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
+  dots: 'M5 12h1M11.5 12h1M18 12h1',
   stop: 'M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5ZM8 12h8',
   flag: 'M6 21V4h11l-2 4 2 4H6',
   check: 'M4 12.5 9.5 18 20 6.5',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7m0 2.5v.01',
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-14v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z',
+  plus: 'M12 5v14M5 12h14',
   back: 'M10 5 3 12l7 7M3 12h18',
   walk: 'M14 5 21 12l-7 7M21 12H3',
   sos: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v6m0 3.5v.01',
@@ -138,7 +139,7 @@ export function Chips<T extends string>({ label, options, value, onChange, tiles
       <span>{label}</span>
       <div className={tiles ? 'chips tiles' : 'chips'}>
       {options.map(([v, name]) => (
-        <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)}>
+        <button key={v} type="button" role="radio" data-kind={v} aria-checked={v === value} onClick={() => onChange(v)}>
           {PICTURE[v] && <Icon name={PICTURE[v]} size={tiles ? 26 : 18} />}
           {name}
         </button>

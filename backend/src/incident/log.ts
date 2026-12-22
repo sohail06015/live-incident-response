@@ -10,6 +10,8 @@ export interface IncidentMeta {
   invite: string;
   /** sha256(session token) -> participant id. Tokens themselves are never stored. */
   sessions: Record<string, string>;
+  /** After the end: who held a session. It opens nothing live, only their own private messages in the record. */
+  readers?: Record<string, string>;
   /** Client-generated join key -> participant id, so a repeated join is the same person. */
   joinKeys: Record<string, string>;
 }

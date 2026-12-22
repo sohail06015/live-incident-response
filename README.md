@@ -2,9 +2,9 @@
 
 Built on the FlytBase starter kit (its own README follows [below](#flytbase-cockpit)).
 
-- **The product**: one shared live picture of an emergency. A site operator starts
-  an incident, sends a link, and anyone who opens it is in within seconds, on any
-  phone, without an account.
+- **The product**: one shared live picture of an emergency. Type your name and
+  you see what is happening, go in with one tap, or start an incident and send a
+  link. Any phone, no account, no password.
 - **The tester**: opens the product the way people do, in real Chrome, plays
   through the situations in the requirements, and says what is wrong, with proof.
 
@@ -18,13 +18,18 @@ docker compose up -d --build
 
 | URL | What |
 |---|---|
-| http://localhost:4020 | **Live Incident Response**. Operator key: `cockpit-demo` |
+| http://localhost:4020 | **Live Incident Response**. Just type a name |
 | http://localhost:4010 | The starter Cockpit, with a link to start an incident |
 | http://localhost:4000/dashboard | Simulator: fly drones, inject faults |
 
 To see it work: start an incident, press **Invite**, open the link in a private
 window (that is a second person), and send a message with **Must confirm** ticked.
 Take a drone off from the dashboard and watch it on the map.
+
+The front page is open on purpose: whoever can reach port 4020 can see, join and
+start incidents, and read closed ones without the private messages of others. Run
+it on a network you trust, or set `OPERATOR_KEY` in `.env` to lock the front page.
+Then people get in only by an invite link.
 
 On a real phone, browsers only share the position over https. Without it people
 can join and do everything else, and set their position by hand on the map.

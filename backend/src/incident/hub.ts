@@ -353,6 +353,8 @@ export class Incident {
 
   private revoke(pid: string): void {
     const { sessions } = this.log.meta;
+    const { readers = (this.log.meta.readers = {}) } = this.log.meta;
+    for (const [hash, id] of Object.entries(sessions)) if (id === pid) readers[hash] = id;
     for (const [hash, id] of Object.entries(sessions)) if (id === pid) delete sessions[hash];
     this.log.saveMeta();
     this.positions.delete(pid);
@@ -365,6 +367,7 @@ export class Incident {
   private end(by: string, actionId: string): void {
     this.record('incident.ended', by, {}, { actionId });
     const leaky = bug('live-after-end');
+    this.log.meta.readers = { ...this.log.meta.readers, ...this.log.meta.sessions };
     if (!leaky) this.log.meta.sessions = {};
     this.log.saveMeta();
     for (const [pid, sockets] of [...this.sockets]) {
@@ -521,7 +524,7 @@ export class IncidentHub {
     this.ns.disconnectSockets(true);
   }
 
-  create(input: { name?: unknown; kind?: unknown; center?: unknown; radius?: unknown; ownerName?: unknown; drones?: unknown; joinKey?: unknown }) {
+  create(input: { name?: unknown; kind?: unknown; center?: unknown; radius?: unknown; ownerName?: unknown; ownerRole?: unknown; drones?: unknown; joinKey?: unknown }) {
     const name = text(input.name, 80, 'a name for the incident');
     const ownerName = text(input.ownerName, 60, 'your name');
     const center = point(input.center);
@@ -537,7 +540,7 @@ export class IncidentHub {
     const joinKey = optional(input.joinKey, 80) || randomUUID();
     log.meta.joinKeys[joinKey] = ownerId;
     inc.record('incident.started', ownerId, { id, name, kind: optional(input.kind, 40) || 'Incident', ownerId });
-    inc.record('person.joined', ownerId, { id: ownerId, name: ownerName, org: 'Site operator', role: 'Drone team' });
+    inc.record('person.joined', ownerId, { id: ownerId, name: ownerName, org: '', role: ROLES.includes(input.ownerRole as Role) ? (input.ownerRole as Role) : 'Drone team' });
     inc.record('scene.set', ownerId, { center, radius: Math.min(5000, Math.max(10, Number(input.radius) || 80)), note: '' });
     for (const d of Array.isArray(input.drones) ? input.drones : []) inc.addDrone(String(d), ownerId);
     this.incidents.set(id, inc);

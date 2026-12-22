@@ -4,7 +4,7 @@ import type { Role } from '@cockpit/protocol';
 import { call, store, uid } from '../net/api';
 import { bug } from '../net/flags';
 import { go } from '../nav';
-import { Chips, Icon } from '../ui/bits';
+import { Chips, Icon, PICTURE } from '../ui/bits';
 
 interface Peek {
   incidentId: string;
@@ -74,11 +74,19 @@ export function Join({ invite }: { invite: string }) {
   }
   return (
     <main className="join">
-      <p className="kind">{peek.kind}, running for {ageText(peek.now - peek.startedAt)}</p>
-      <h1>{peek.name}</h1>
-      <p>
-        {peek.people} {peek.people === 1 ? 'person is' : 'people are'} already in. Tell them who you are and you are in. No account, no password.
-      </p>
+      <header className="banner" data-kind={peek.kind}>
+        <Icon name={PICTURE[peek.kind] ?? 'warn'} size={34} />
+        <div>
+          <p>
+            {peek.kind}, running for {ageText(peek.now - peek.startedAt)}
+          </p>
+          <h1>{peek.name}</h1>
+          <p>
+            {peek.people} {peek.people === 1 ? 'person is' : 'people are'} already in
+          </p>
+        </div>
+      </header>
+      <p>Say who you are and you are in. No account, no password.</p>
       <form
         className="stack"
         onSubmit={(e) => {

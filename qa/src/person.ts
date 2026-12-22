@@ -55,14 +55,14 @@ export class Person {
       hasTouch: mobile,
       isMobile: mobile,
       deviceScaleFactor: 1,
-      // Desks in daylight, phones at night: both looks of the product get used in every run.
-      colorScheme: device === 'desktop' || device === 'tablet' ? 'light' : 'dark',
       locale: 'en-GB',
       acceptDownloads: true,
       ...(at ? { geolocation: { latitude: at.lat, longitude: at.lng, accuracy: 5 }, permissions: ['geolocation'] } : {}),
     });
     // The TypeScript runner wraps functions in a helper that pages do not have.
     await ctx.addInitScript('globalThis.__name = (f) => f');
+    // Desks in daylight, phones at night: as if this phone's owner had chosen the dark screen before.
+    if (device === 'phone' || device === 'small phone') await ctx.addInitScript("try { localStorage['lir:theme'] ??= '\"dark\"' } catch {}");
     // The product reads orders out loud. Nine test phones doing that would be a nuisance.
     await ctx.addInitScript('if (globalThis.speechSynthesis) speechSynthesis.speak = () => undefined');
     ctx.setDefaultTimeout(10_000);
@@ -148,23 +148,49 @@ export class Person {
   }
 
   // --- Getting in ------------------------------------------------------------
-  async signInAsOperator(): Promise<void> {
+  /** Opens the front page. The first time it asks for a name, and for nothing else. */
+  async frontPage(): Promise<void> {
     await this.page.goto(APP);
+    const name = this.page.getByLabel(/your name/i);
     const key = this.page.getByLabel(/operator key/i);
-    await key.or(this.page.getByRole('heading', { name: /start an incident/i })).first().waitFor();
+    const start = this.page.getByRole('button', { name: /start an incident/i });
+    await name.or(key).or(start).first().waitFor();
+    if (await name.isVisible()) {
+      await name.fill(this.name);
+      await this.page.getByRole('button', { name: /show me what is happening/i }).click();
+      await key.or(start).first().waitFor();
+    }
+    // Only a server that was locked on purpose.
     if (await key.isVisible()) {
       await key.fill(OPERATOR_KEY);
       await this.page.getByRole('button', { name: /continue/i }).click();
     }
+    await start.waitFor();
+  }
+  async startForm(role = 'Drone team'): Promise<void> {
+    await this.frontPage();
+    await this.page.getByRole('combobox', { name: /here as/i }).selectOption(role);
+    await this.page.getByRole('button', { name: /start an incident/i }).click();
     await this.page.getByRole('heading', { name: /start an incident/i }).waitFor();
+  }
+  /** Goes into a running incident from the front page, without a link. */
+  async goIn(incident: string, role = 'Other'): Promise<void> {
+    await this.frontPage();
+    await this.page.getByRole('combobox', { name: /here as/i }).selectOption(role);
+    const list = this.page.getByRole('list', { name: 'Happening now' });
+    await list.getByRole('button').first().waitFor();
+    const find = this.page.getByRole('textbox', { name: /find in happening/i });
+    if (await find.count()) await find.fill(incident);
+    this.did(`sees “${incident}” on the front page and goes in`);
+    await list.getByRole('button', { name: rx(incident) }).click();
+    await this.inside();
   }
   /** Starts an incident and returns the link to share. */
   async startIncident(name: string, center: Pt, drones: string[] = []): Promise<string> {
-    await this.signInAsOperator();
+    await this.startForm();
     this.did(`starts the incident “${name}”`);
     const { page } = this;
     await page.getByLabel(/what is happening/i).fill(name);
-    await page.getByLabel(/your name/i).fill(this.name);
     await page.getByLabel(/position/i).fill(`${center.lat}, ${center.lng}`);
     await page.getByRole('checkbox').first().waitFor();
     await page.getByRole('button', { name: /choose none/i }).click();

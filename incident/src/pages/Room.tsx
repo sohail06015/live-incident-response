@@ -3,7 +3,7 @@ import { ageText } from '@cockpit/protocol';
 import { bug } from '../net/flags';
 import { enterRoom, leaveRoom, serverNow, show, startLocation, stopLocation, useRoom, viewerUp } from '../net/room';
 import type { Tab } from '../net/room';
-import { FreshChip, Icon } from '../ui/bits';
+import { FreshChip, Icon, PICTURE } from '../ui/bits';
 import { DronesPanel } from '../ui/Drones';
 import { LiveMap } from '../ui/MapView';
 import { Sheets } from '../ui/Sheets';
@@ -44,8 +44,8 @@ export function Room({ id }: { id: string }) {
     };
   }, [id]);
 
-  if (!known || phase === 'closed') return <Gone title="You are not in this incident" text="It has ended, or this device has not joined it. If it is still running, open the link you were given." />;
-  if (phase === 'ended') return <Gone title="The incident has ended" text="Live access is closed for everyone. Nothing from it is kept on this device." />;
+  if (!known || phase === 'closed') return <Gone title="You are not in this incident" text="It has ended, or this device has not joined it. If it is still running, open it from the front page or from the link you were given." />;
+  if (phase === 'ended') return <Gone title="The incident has ended" text="Live access is closed for everyone. The record stays readable on the front page." />;
   if (phase === 'left') return <Gone title="You left the incident" text="The others can see that you left. Open the link again to come back." />;
   if (phase === 'connecting') {
     return (
@@ -64,7 +64,7 @@ function Gone({ title, text }: { title: string; text: string }) {
     <main className="gone">
       <h1>{title}</h1>
       <p>{text}</p>
-      <a href="/">Site operators: start or review incidents</a>
+      <a className="button" href="/">See all incidents</a>
     </main>
   );
 }
@@ -96,7 +96,7 @@ function Inside() {
   const panel = (t: Tab) =>
     t === 'talk' ? <TalkPanel /> : t === 'drones' ? <DronesPanel /> : t === 'people' ? <PeoplePanel /> : t === 'timeline' ? <TimelinePanel /> : <BriefPanel />;
   const tabButton = ([t, name, icon]: [Tab, string, string], current: Tab) => (
-    <button key={t} type="button" role="tab" aria-selected={t === current} onClick={() => s.set({ tab: t })}>
+    <button key={t} type="button" role="tab" className={`t-${t}`} aria-selected={t === current} onClick={() => s.set({ tab: t })}>
       <Icon name={icon} />
       {name}
       {badge(t) > 0 && (
@@ -108,8 +108,11 @@ function Inside() {
   );
 
   return (
-    <div className={`room${wide ? ' wide' : beside ? ' beside' : ' narrow'}${up ? '' : ' cut-off'}`}>
+    <div className={`room${wide ? ' wide' : beside ? ' beside' : ' narrow'}${up ? '' : ' cut-off'}`} data-kind={incident.kind}>
       <header className="top">
+        <i className="kindmark" aria-hidden="true">
+          <Icon name={PICTURE[incident.kind] ?? 'warn'} size={26} />
+        </i>
         <div className="title">
           <h1>{incident.name}</h1>
           <p>
@@ -281,19 +284,19 @@ function MapTools() {
   return (
     <>
       <div className="toolbar" role="group" aria-label="Point something out">
-        <button type="button" onClick={() => s.set({ tool: { mode: 'point', points: [] } })}>
+        <button type="button" className="t-place" onClick={() => s.set({ tool: { mode: 'point', points: [] } })}>
           <Icon name="pin" /> Mark place
         </button>
         <button type="button" className="t-danger" onClick={() => s.set({ tool: { mode: 'area', points: [] } })}>
           <Icon name="area" /> Danger area
         </button>
-        <button type="button" onClick={() => s.set({ tool: { mode: 'line', points: [] } })}>
+        <button type="button" className="t-line" onClick={() => s.set({ tool: { mode: 'line', points: [] } })}>
           <Icon name="line" /> Draw line
         </button>
         <button type="button" className="t-drone" onClick={() => s.set({ tool: { mode: 'look' } })}>
           <Icon name="eye" /> Ask drone
         </button>
-        <button type="button" onClick={() => s.set({ sheet: { type: 'photo' } })}>
+        <button type="button" className="t-photo" onClick={() => s.set({ sheet: { type: 'photo' } })}>
           <Icon name="camera" /> Photo
         </button>
       </div>

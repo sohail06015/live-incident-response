@@ -96,7 +96,7 @@ export const command: Scenario[] = [
         const s = flat(await boss.text());
         return { ok: /has ended/i.test(s), saw: s.slice(0, 80) };
       });
-      await boss.signInAsOperator();
+      await boss.frontPage();
       await boss.openRecord(`Market ${c.tag}`);
       await boss.page.getByRole('button', { name: 'Everything' }).click();
       const rows = (await boss.page.getByRole('list', { name: 'Record' }).locator('> li').allInnerTexts()).map(flat);

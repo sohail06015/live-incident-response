@@ -109,9 +109,9 @@ export function PhotoCard({ p, incident, load, onShow }: { p: Photo; incident: I
 const QUICK = ['Pull back now', 'I need help here', 'All clear here', 'On my way'];
 const LOOK: Record<string, [string, string]> = {
   'Pull back now': ['back', 'q-red'],
-  'I need help here': ['sos', 'q-red'],
+  'I need help here': ['sos', 'q-orange'],
   'All clear here': ['check', 'q-green'],
-  'On my way': ['walk', ''],
+  'On my way': ['walk', 'q-blue'],
 };
 const PLACED = ['I need help here', 'All clear here'];
 
@@ -268,8 +268,10 @@ function FirstSteps() {
       <h3>{alone ? 'You are the first one here' : 'What would you like to do?'}</h3>
       <p className="hint">Messages, pictures and requests will show up here for everyone.</p>
       {steps.map(([icon, name, why, go]) => (
-        <button key={name} type="button" onClick={go}>
-          <Icon name={icon} size={24} />
+        <button key={name} type="button" className={`s-${icon}`} onClick={go}>
+          <i className="disc">
+            <Icon name={icon} size={24} />
+          </i>
           <span>
             <strong>{name}</strong>
             <small>{why}</small>

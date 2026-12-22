@@ -28,7 +28,7 @@ services:
       VIDEO_WHEP_PUBLIC_URL: ${WHEP_URL:-http://localhost:8889}
       VIDEO_WHEP_INTERNAL_URL: http://video:8889
       DATA_DIR: /data
-      OPERATOR_KEY: ${OPERATOR_KEY:-cockpit-demo}
+      OPERATOR_KEY: ${OPERATOR_KEY:-}
       STILL_AFTER_MINUTES: ${STILL_AFTER_MINUTES:-10}
       VIDEO_AUTOSTART: ${VIDEO_AUTOSTART:-true}
       VIDEO_SAMPLE_FILES: ${VIDEO_SAMPLE_FILES:-/samples/sample-1.mp4,/samples/sample-2.mp4,/samples/sample-3.mp4,/samples/sample-4.mp4}

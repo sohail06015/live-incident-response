@@ -116,6 +116,9 @@ function takeFrame(frame: LiveFrame): void {
 function close(phase: Phase): void {
   const { incidentId } = useRoom.getState();
   leaveRoom();
+  const mine = store.get(`session:${incidentId}`);
+  // It opens nothing live any more, only their own private messages in the closed record.
+  if (mine) store.set(`reader:${incidentId}`, mine);
   store.del(`session:${incidentId}`);
   store.del(`outbox:${incidentId}`);
   // Nothing of the incident stays on the device.

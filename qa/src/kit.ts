@@ -109,7 +109,7 @@ export class Case {
   }
   async finish(): Promise<void> {
     // Whoever is in charge ends the incident, so that a test run leaves nothing running.
-    await Promise.all(this.people.filter((p) => p.device === 'desktop' || this.log.some((d) => d.what.includes(`to ${p.name}`))).map((p) => p.tidyUp().catch(() => undefined)));
+    await Promise.all(this.people.filter((p) => p.device === 'desktop' || p.device === 'tablet' || this.log.some((d) => d.what.includes(`to ${p.name}`))).map((p) => p.tidyUp().catch(() => undefined)));
     await Promise.all([this.world.cleanUp(), ...this.people.map((p) => p.ctx.close()), ...this.extra.map((f) => f())].map((x) => x.catch(() => undefined)));
   }
 }

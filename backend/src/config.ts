@@ -18,7 +18,7 @@ export const config = {
   videoWhepInternalUrl: env.VIDEO_WHEP_INTERNAL_URL ?? 'http://localhost:8889',
   videoPathPrefix: env.VIDEO_PATH_PREFIX ?? '',
   dataDir: env.DATA_DIR ?? './data',
-  operatorKey: env.OPERATOR_KEY ?? 'cockpit-demo',
+  operatorKey: env.OPERATOR_KEY ?? '',
   /** A field participant who stays in one spot this long is flagged. */
   stillAfterMs: Number(env.STILL_AFTER_MINUTES ?? 10) * 60_000,
   videoAutostart: (env.VIDEO_AUTOSTART ?? 'true') === 'true',

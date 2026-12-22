@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ageText, describe, isSample, replay } from '@cockpit/protocol';
 import type { IncidentEvent, IncidentState } from '@cockpit/protocol';
-import { ApiError, blobUrl, call } from '../net/api';
+import { ApiError, blobUrl, call, store } from '../net/api';
 import { bug } from '../net/flags';
 import { clockTime } from '../ui/bits';
 import { MapView } from '../ui/MapView';
 import { TONE, isKey } from '../ui/Side';
 import { PhotoCard } from '../ui/Talk';
-import { NeedsKey } from './Operator';
+import { Unlocked } from './Front';
 
 interface Record_ {
   events: IncidentEvent[];
@@ -17,14 +17,14 @@ interface Record_ {
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 export function Review({ id }: { id: string }) {
-  return <NeedsKey>{(key, reject) => <Load id={id} apiKey={key} reject={reject} />}</NeedsKey>;
+  return <Unlocked>{(key, reject) => <Load id={id} apiKey={key} reject={reject} />}</Unlocked>;
 }
 
 function Load({ id, apiKey, reject }: { id: string; apiKey: string; reject: () => void }) {
   const [rec, setRec] = useState<Record_ | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    call<Record_>(`/api/operator/incidents/${id}/record`, { key: apiKey }).then(setRec, (e: ApiError) => (e.status === 401 ? reject() : setError(e.message)));
+    call<Record_>(`/api/operator/incidents/${id}/record`, { key: apiKey, session: store.get<{ session: string }>(`reader:${id}`)?.session }).then(setRec, (e: ApiError) => (e.status === 401 ? reject() : setError(e.message)));
   }, [id, apiKey, reject]);
   if (!rec) {
     return (
@@ -109,7 +109,7 @@ function Reader({ rec, apiKey, id }: { rec: Record_; apiKey: string; id: string 
   return (
     <main className="review">
       <header>
-        <div>
+        <div className="banner" data-kind={final.kind}>
           <a href="/">All incidents</a>
           <h1>{final.name}</h1>
           <p>
