@@ -8,7 +8,7 @@ table { break-inside: avoid; border-collapse: collapse; width: 100%; margin: 3pt
 code { font: 8.3pt Menlo, monospace; } svg { display: block; margin: 4pt 0; }
 </style>
 <h1>Live Incident Response, and a tester that finds its bugs</h1>
-<p class="sub">Design document. Run instructions are in the README; blind test results in docs/bug-matrix.md.</p>
+<p class="sub">Design document. Try it at <a href="https://live-incident-response.onrender.com">live-incident-response.onrender.com</a>. Run instructions are in the README; blind test results in docs/bug-matrix.md.</p>
 
 <h2>The product</h2>
 <svg viewBox="0 0 720 150" width="100%" font-family="Helvetica Neue, Arial" font-size="10.5">
@@ -26,7 +26,7 @@ code { font: 8.3pt Menlo, monospace; } svg { display: block; margin: 4pt 0; }
 <li><b>Orders need an answer.</b> "Must confirm" fills the other person's screen; the sender sees by name who has not received or confirmed.</li>
 <li><b>Access.</b> Getting in takes a name, nothing else. The front page lists what is running, because in an emergency a password mostly stops the people who came to help. An invite is a 128-bit link to one incident. <b>The trade-off:</b> with the open front page, the network is the fence, which is weaker than the brief's “hard to guess”; setting <code>OPERATOR_KEY</code> locks the page, and then only links let people in. The app has its own address that forwards only incident calls; simulator controls and raw telemetry are not reachable from it. Private messages are never sent to other devices, and in the closed record only those they were between, and the owner, can read them. Ending closes every connection, video included. Each event carries the hash of the one before, so a changed record shows.</li>
 </ul>
-<p><b>Simplifications.</b> People are who they say they are. The ground shares photos, not live video. The drone's heading stands for its camera direction, as the simulator has no gimbal. One server, files instead of a database. Phones need https to share their position; without it people place themselves by hand. The starter Cockpit and its control port have no login and must stay on the inside network.</p>
+<p><b>Simplifications.</b> People are who they say they are. The ground shares photos, not live video. The drone's heading stands for its camera direction, as the simulator has no gimbal. One server, files instead of a database. The online copy runs on a free host: it plays the sample clips instead of live video, and a restart there clears its incidents. Phones need https to share their position; without it people place themselves by hand. The starter Cockpit and its control port have no login and must stay on the inside network.</p>
 
 <h2>The testing system</h2>
 <p>It acts like people, not like a script for this code. A <i>person</i> has a device, a place and a network, and does what people intend: "tell everyone", "draw this area", "walk into a dead spot". Controls are found by their visible names. It imports no product code and does not know the bugs exist; <code>qa:prove</code> refuses to start if any tester file mentions one. 18 situations, taken from section 6 of the requirements, each run with new people in a new incident, so they run side by side.</p>

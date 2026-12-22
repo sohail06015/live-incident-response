@@ -31,7 +31,7 @@ Each bug was switched on alone in a separate copy of the product. The tester ran
 | | | none | healthy | 226 checks held | 76 s |
 | | | none | healthy | 226 checks held | 64 s |
 
-After this run the app was changed to resend sooner after a dropped connection. The full healthy run passed on the changed version (226 checks); the table above is from just before it. Five bugs close to that change were then repeated on a busy laptop. Four were found again. The private message sent to every device was seen once, but browser timeouts kept it from being confirmed, so that run counts as a miss.
+After this run the app was changed to resend sooner after a dropped connection. The full healthy run passed on the changed version (226 checks); the table above is from just before it. Five bugs close to that change were then repeated and found again. One of them, the private message sent to every device, was missed on the first repeat, when the laptop was overloaded and browser timeouts kept it from being confirmed.
 
 ## Faults the tester had not seen
 

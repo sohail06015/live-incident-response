@@ -8,6 +8,8 @@ Built on the FlytBase starter kit (its own README follows [below](#flytbase-cock
 - **The tester**: opens the product the way people do, in real Chrome, plays
   through the situations in the requirements, and says what is wrong, with proof.
 
+**Try it now: <https://live-incident-response.onrender.com>**. Type a name and go into "Practice". Nothing to install.
+
 The design in two pages: [docs/Design.pdf](docs/Design.pdf).
 
 ## Run it
@@ -37,7 +39,8 @@ can join and do everything else, and set their position by hand on the map.
 ## Put it online
 
 [`render.yaml`](render.yaml) and [`cloud/`](cloud) make one small container of the
-app, its server and the simulated drones, for the free plan of Render:
+app, its server and the simulated drones, for the free plan of Render. It runs at
+<https://live-incident-response.onrender.com>. To make your own copy:
 
 [Deploy to Render](https://render.com/deploy?repo=https://github.com/sohail06015/live-incident-response)
 
