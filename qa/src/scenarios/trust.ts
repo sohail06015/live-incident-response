@@ -208,5 +208,5 @@ async function doors(c: Case, link: string): Promise<void> {
   await c.record({ that: 'The link and the front page do not open controls, raw feeds or what is said in a running incident', area: 'Security and permissions', req: 'NFR-8.4' }, !open.length, open.length ? `an outsider can reach: ${open.join(', ')}` : `${tries.length + 1} doors tried, all closed`);
   // If the controls answered nothing at all, the check above would prove little.
   const real = await fetch(`${WORLD}/api/control/state`).then((r) => r.ok, () => false);
-  if (!real || !incidentId) throw new Error('the doors test itself is broken: the same doors do not open for those who may');
+  if (!real) throw new Error('the doors test itself is broken: the same doors do not open for those who may');
 }

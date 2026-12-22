@@ -4,7 +4,7 @@ The brief asks for your own voice. This is an order that fits, not a script to r
 
 | Time | Show | Point to make |
 |---|---|---|
-| 0:00 | Start an incident on the laptop, open the link on a phone | In within seconds, no account |
+| 0:00 | Type a name, start an incident on the laptop, open the link on a phone | In within seconds, no account, no password |
 | 0:40 | Draw a no-go area, send "Pull back" with Must confirm | You see who has not confirmed |
 | 1:20 | Phone in flight mode, type a message, come back | It says "Not sent yet", then goes out once |
 | 1:50 | Dashboard, Faults, freeze a video | The picture is called old |

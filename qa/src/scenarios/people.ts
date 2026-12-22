@@ -144,6 +144,9 @@ export const people: Scenario[] = [
       const second = await c.expect({ that: 'When orders come one after the other, each one is shown until it is confirmed', area: 'Functional UI', req: 'FR-4.2' }, 4000, async () => {
         const s = (await priya.order().count()) ? flat(await priya.order().innerText()) : 'no order on the screen';
         return { ok: s.includes(next), saw: s };
+      }) && await c.always({ that: 'An order stays on the screen until it is confirmed', area: 'Functional UI', req: 'FR-4.2' }, 1500, async () => {
+        const s = (await priya.order().count()) ? flat(await priya.order().innerText()) : 'it was there for a moment, then gone, and nobody had confirmed it';
+        return { ok: s.includes(next), saw: s };
       });
       // What cannot be seen cannot be confirmed, and the rest of the story would only repeat the same complaint.
       if (!second) return;

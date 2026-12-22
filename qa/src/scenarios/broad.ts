@@ -250,14 +250,14 @@ export const broad: Scenario[] = [
           took.push(Date.now() - t0);
         }));
       }
+      const slow = Math.max(...took);
+      await c.record({ that: 'With nine people in, a message reaches all of them within two seconds', area: 'Performance', req: 'NFR-8.3' }, slow < 2000, `slowest ${(slow / 1000).toFixed(1)} s`);
       const toGroup = `Searchers, take the footbridge ${c.tag}`;
       await boss.say(toGroup, { to: 'Search team' });
       await c.expect({ that: 'A message to a group reaches every one of its members', area: 'Real-time and multi-user', req: 'FR-4.2' }, 5000, async () => {
         const without = (await Promise.all(crowd.map(async (p) => ((await p.about(toGroup)).length === 1 ? '' : p.name)))).filter(Boolean);
         return { ok: !without.length, saw: without.length ? `it did not reach ${without.join(', ')}` : 'all eight have it, once' };
       });
-      const slow = Math.max(...took);
-      await c.record({ that: 'With nine people in, a message reaches all of them within two seconds', area: 'Performance', req: 'NFR-8.3' }, slow < 2000, `slowest ${(slow / 1000).toFixed(1)} s`);
       await c.expect({ that: 'Everyone is on the list, once', area: 'Real-time and multi-user', req: 'FR-1.4' }, 3000, async () => {
         const rows = await boss.peopleHere();
         const names = new Set(rows.map((r) => r.match(/Volunteer \w|Asha Rao/)?.[0]));

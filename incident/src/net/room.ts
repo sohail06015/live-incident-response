@@ -178,10 +178,17 @@ export function enterRoom(incidentId: string): boolean {
     }
     if (st.outbox.some((p) => !p.error && !p.ghost)) void flush();
   }, 500);
+  window.addEventListener('online', backOnline);
   return true;
 }
 
+/** The phone has signal again: do not sit out the pause between two tries. */
+function backOnline(): void {
+  if (socket && !socket.connected) socket.disconnect().connect();
+}
+
 export function leaveRoom(): void {
+  window.removeEventListener('online', backOnline);
   if (clock) clearInterval(clock);
   clock = null;
   socket?.removeAllListeners();
@@ -248,7 +255,11 @@ async function flush(): Promise<void> {
       if (!next || !s?.connected) return;
       let reply: ActionAck;
       try {
-        reply = (await s.timeout(5000).emitWithAck('act', { actionId: next.actionId, type: next.type, data: next.data })) as ActionAck;
+        // A connection that dropped will never answer. Stop waiting then, so the next one can send it again at once.
+        let dropped = (): void => undefined;
+        const gone = new Promise<never>((_, no) => s.once('disconnect', (dropped = () => no(new Error('dropped')))));
+        const answer = s.timeout(5000).emitWithAck('act', { actionId: next.actionId, type: next.type, data: next.data }) as Promise<ActionAck>;
+        reply = await Promise.race([answer, gone]).finally(() => s.off('disconnect', dropped));
       } catch {
         return; // No answer. It stays in the outbox and is tried again.
       }
