@@ -1,0 +1,11 @@
+# One click on https://render.com: the online copy of Live Incident Response, on the free plan.
+services:
+  - type: web
+    name: live-incident-response
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./cloud/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/incident/build
+    autoDeploy: true

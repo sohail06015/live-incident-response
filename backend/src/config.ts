@@ -21,5 +21,9 @@ export const config = {
   operatorKey: env.OPERATOR_KEY ?? '',
   /** A field participant who stays in one spot this long is flagged. */
   stillAfterMs: Number(env.STILL_AFTER_MINUTES ?? 10) * 60_000,
+  /** Hosts that pass only web traffic cannot carry the live video connection. There the sample clips are played as files. */
+  videoClips: env.VIDEO_CLIPS === 'true',
+  /** 0: never. On a public copy: an incident everybody has left ends by itself after this long. */
+  closeEmptyAfterMs: Number(env.CLOSE_EMPTY_AFTER_HOURS ?? 0) * 3600_000,
   videoAutostart: (env.VIDEO_AUTOSTART ?? 'true') === 'true',
 };

@@ -16,6 +16,8 @@ automatically. The defaults work.
 | `MAP_TERRAIN` | `world` | `world` loads Cesium World Terrain (falls back to flat if it cannot load); `flat` uses the ellipsoid. |
 | `CESIUM_ION_TOKEN` | empty | Optional Cesium ion token for World Terrain. Empty uses the token bundled with CesiumJS. |
 | `VIDEO_AUTOSTART` | `true` | Start one video stream per drone at boot. |
+| `VIDEO_CLIPS` | `false` | `true` plays the sample clips as files instead of live video, for hosts that pass only web traffic. |
+| `CLOSE_EMPTY_AFTER_HOURS` | `0` | Ends an incident nobody is connected to after this many hours. `0`: never. |
 | `OPERATOR_KEY` | empty | Empty: anyone who can reach port 4020 can see, join and start incidents and read closed ones (without the private messages of others). Set it to ask for a key first. |
 | `STILL_AFTER_MINUTES` | `10` | The incident app warns when a field participant has not moved for this long. |
 | `API_URL`, `WHEP_URL` | `http://localhost:4000`, `http://localhost:8889` | What the browser calls. Change only if ports change. |

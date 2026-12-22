@@ -1,4 +1,4 @@
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, writeFileSync } from 'node:fs';
 import { Router, json, text as textBody } from 'express';
 import type { NextFunction, Request, Response } from 'express';
@@ -23,11 +23,27 @@ const handle =
 /** Video sessions opened through an incident, so they can be closed with it. */
 export class VideoGate {
   private readonly open: Array<{ incidentId: string; droneId: string; url: string }> = [];
+  /** Clip addresses handed out. Each is random, for one incident, and gone when that ends. */
+  private readonly clips = new Map<string, { incidentId: string; droneId: string }>();
 
   constructor(
     private readonly whepInternal: string,
     private readonly pathName: (droneId: string) => string,
+    private readonly clipFile?: (droneId: string) => string,
   ) {}
+
+  /** Only where there is no video server: the address of the clip that stands in for this drone's camera. */
+  clip(incidentId: string, droneId: string): string | null {
+    if (!this.clipFile) return null;
+    const token = randomBytes(18).toString('base64url');
+    this.clips.set(token, { incidentId, droneId });
+    return `/api/incident/clip/${token}`;
+  }
+  file(token: string): string {
+    const known = this.clips.get(token);
+    if (!known || !this.clipFile) throw new Refused('The video is off.', 404);
+    return this.clipFile(known.droneId);
+  }
 
   async play(incidentId: string, droneId: string, offer: string): Promise<string> {
     const res = await fetch(`${this.whepInternal}/${this.pathName(droneId)}/whep`, {
@@ -42,6 +58,7 @@ export class VideoGate {
   }
 
   drop(incidentId: string, droneId?: string): void {
+    for (const [token, c] of this.clips) if (c.incidentId === incidentId && (!droneId || c.droneId === droneId)) this.clips.delete(token);
     for (let i = this.open.length - 1; i >= 0; i--) {
       const s = this.open[i];
       if (s.incidentId !== incidentId || (droneId && s.droneId !== droneId)) continue;
@@ -97,11 +114,18 @@ export function incidentRouter(hub: IncidentHub, tap: TelemetryTap, video: Video
   }));
   r.get('/photo/:id', handle((req, res) => sendPhoto(session(req).incident, req.params.id, res)));
 
+  r.get('/clip/:token', handle((req, res) => {
+    // Players ask for it in pieces and cannot send a header, so the address itself is the key.
+    res.sendFile(video.file(req.params.token), { maxAge: '1h', headers: { 'content-type': 'video/mp4' } });
+    return res;
+  }));
   r.post('/whep/:droneId', handle(async (req, res) => {
     const { incident } = session(req);
     const { droneId } = req.params;
     if (!incident.hasDrone(droneId)) throw new Refused('That drone is not part of this incident.', 404);
     if (tap.get<{ enabled?: boolean }>(droneId, 'video')?.v.enabled !== true) throw new Refused('The video is off.', 409);
+    const clip = video.clip(incident.id, droneId);
+    if (clip) return { clip };
     const answer = await video.play(incident.id, droneId, String(req.body ?? ''));
     return res.type('application/sdp').send(answer);
   }));

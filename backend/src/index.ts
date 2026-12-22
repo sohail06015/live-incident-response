@@ -15,6 +15,8 @@ const { httpServer, sim, video } = createApp({
   dataDir: config.dataDir,
   operatorKey: config.operatorKey,
   stillAfterMs: config.stillAfterMs,
+  videoClips: config.videoClips,
+  closeEmptyAfterMs: config.closeEmptyAfterMs,
 });
 
 httpServer.listen(config.port, () => {

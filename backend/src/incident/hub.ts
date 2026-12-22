@@ -78,11 +78,14 @@ export interface HubOptions {
   /** Closes video sessions opened through the incident. */
   dropVideo: (incidentId: string, droneId?: string) => void;
   stillAfterMs: number;
+  /** 0: never. Otherwise an incident nobody is connected to ends by itself after this long. */
+  closeEmptyAfterMs?: number;
 }
 
 export class Incident {
   state: IncidentState = emptyIncident();
   readonly sockets = new Map<string, Set<Socket>>();
+  private emptySince = Date.now();
   readonly positions = new Map<string, Sample<Position>>();
   private readonly doneActions = new Set<string>();
   private readonly recorded = new Map<string, { p: LatLng; at: number }>();
@@ -404,6 +407,8 @@ export class Incident {
     const leaking = !this.active && bug('live-after-end');
     if (!this.active && !leaking) return;
     if (this.active) this.watch();
+    if ([...this.sockets.values()].some((s) => s.size)) this.emptySince = Date.now();
+    else if (this.active && this.opts.closeEmptyAfterMs && Date.now() - this.emptySince > this.opts.closeEmptyAfterMs) return this.end('system', randomUUID());
     const frame = this.frame();
     // Volatile: on a weak link an old frame is dropped, never queued ahead of messages.
     for (const set of this.sockets.values()) for (const s of set) s.volatile.emit('live', frame);
@@ -524,7 +529,7 @@ export class IncidentHub {
     this.ns.disconnectSockets(true);
   }
 
-  create(input: { name?: unknown; kind?: unknown; center?: unknown; radius?: unknown; ownerName?: unknown; ownerRole?: unknown; drones?: unknown; joinKey?: unknown }) {
+  create(input: { name?: unknown; kind?: unknown; center?: unknown; radius?: unknown; ownerName?: unknown; ownerRole?: unknown; ownerOrg?: unknown; drones?: unknown; joinKey?: unknown }) {
     const name = text(input.name, 80, 'a name for the incident');
     const ownerName = text(input.ownerName, 60, 'your name');
     const center = point(input.center);
@@ -540,7 +545,7 @@ export class IncidentHub {
     const joinKey = optional(input.joinKey, 80) || randomUUID();
     log.meta.joinKeys[joinKey] = ownerId;
     inc.record('incident.started', ownerId, { id, name, kind: optional(input.kind, 40) || 'Incident', ownerId });
-    inc.record('person.joined', ownerId, { id: ownerId, name: ownerName, org: '', role: ROLES.includes(input.ownerRole as Role) ? (input.ownerRole as Role) : 'Drone team' });
+    inc.record('person.joined', ownerId, { id: ownerId, name: ownerName, org: optional(input.ownerOrg, 60), role: ROLES.includes(input.ownerRole as Role) ? (input.ownerRole as Role) : 'Drone team' });
     inc.record('scene.set', ownerId, { center, radius: Math.min(5000, Math.max(10, Number(input.radius) || 80)), note: '' });
     for (const d of Array.isArray(input.drones) ? input.drones : []) inc.addDrone(String(d), ownerId);
     this.incidents.set(id, inc);

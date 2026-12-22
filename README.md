@@ -34,6 +34,32 @@ Then people get in only by an invite link.
 On a real phone, browsers only share the position over https. Without it people
 can join and do everything else, and set their position by hand on the map.
 
+## Put it online
+
+[`render.yaml`](render.yaml) and [`cloud/`](cloud) make one small container of the
+app, its server and the simulated drones, for the free plan of Render:
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/sohail06015/live-incident-response)
+
+To try the same container on your own machine:
+
+```bash
+docker build -f cloud/Dockerfile -t live-incident . && docker run --rm -p 4030:10000 --memory 512m live-incident
+```
+
+What is different online:
+
+- One incident called "Practice" is always running. The people in it are simulated
+  and say so. They confirm orders, answer messages and fly a drone when asked.
+- The host passes only web traffic, so the drone picture is the sample clip itself,
+  at about the same moment for everyone, not the live video connection used locally.
+- The simulator controls, the bug switches and the Cockpit are not reachable.
+- An incident everybody has left ends by itself after six hours.
+- The free plan sleeps after 15 minutes without a visit, so the container asks for
+  its own address every ten minutes. Set `STAY_AWAKE=false` to let it sleep.
+- Free plans have no disk. When the host restarts it, incidents and records are gone
+  and a new practice starts.
+
 ## Test it
 
 The tester runs outside Docker. It needs Node 20 or newer, Google Chrome, and once:

@@ -12,6 +12,8 @@ import { Picker } from '../ui/Picker';
 import { Scene } from '../ui/Scene';
 
 const KEY = 'lir:operator';
+/** Set only when the online copy is built. */
+const DEMO = !!import.meta.env.VITE_PUBLIC_DEMO;
 
 /** Normally there is no key and nobody sees this. Only a server that was locked on purpose asks for one. */
 export function Unlocked({ children }: { children: (key: string, reject: () => void) => ReactNode }) {
@@ -99,6 +101,11 @@ function Welcome({ onName }: { onName: (name: string) => void }) {
       >
         <h1>See what is happening, and help</h1>
         <p>One live map for everyone at an emergency. No account and no password, just your name.</p>
+        {DEMO && (
+          <p className="note">
+            This is a public practice copy. Anyone with this address can read what you write and see where you are in it. For a real emergency call your emergency number.
+          </p>
+        )}
         <label>
           Your name
           <input value={name} maxLength={60} autoComplete="name" autoFocus onChange={(e) => setName(e.target.value)} />

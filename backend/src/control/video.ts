@@ -10,6 +10,8 @@ export interface VideoOptions {
   orgId: string;
   /** Lets several backends share one video server without mixing up their drones. */
   pathPrefix?: string;
+  /** No video server: the clips are served as files. Switching a stream on and off still works. */
+  clips?: boolean;
   publish: (msg: PublishMessage) => void;
 }
 
@@ -32,6 +34,7 @@ export class VideoController {
   }
 
   async isUp(): Promise<boolean> {
+    if (this.opts.clips) return true;
     try {
       const res = await fetch(`${this.opts.apiUrl}/v3/paths/list`);
       return res.ok;
@@ -68,6 +71,7 @@ export class VideoController {
   }
 
   private async addPath(deviceId: string): Promise<void> {
+    if (this.opts.clips) return;
     const name = this.pathName(deviceId);
     const res = await fetch(`${this.opts.apiUrl}/v3/config/paths/add/${name}`, {
       method: 'POST',
@@ -78,6 +82,7 @@ export class VideoController {
   }
 
   private async deletePath(deviceId: string): Promise<void> {
+    if (this.opts.clips) return;
     const name = this.pathName(deviceId);
     const res = await fetch(`${this.opts.apiUrl}/v3/config/paths/delete/${name}`, { method: 'DELETE' });
     if (!res.ok && res.status !== 404) throw new Error(`video api responded ${res.status}`);

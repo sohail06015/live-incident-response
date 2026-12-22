@@ -29,6 +29,8 @@ export interface AppOptions {
   dataDir?: string;
   operatorKey?: string;
   stillAfterMs?: number;
+  videoClips?: boolean;
+  closeEmptyAfterMs?: number;
 }
 
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -71,6 +73,7 @@ export function createApp(opts: AppOptions) {
     sampleFiles: opts.videoSampleFiles,
     orgId: opts.orgId,
     pathPrefix: opts.videoPathPrefix,
+    clips: opts.videoClips,
     publish: hub.publish,
   });
 
@@ -84,13 +87,14 @@ export function createApp(opts: AppOptions) {
     droneIds: async () => (await sim.devices()).filter((d) => d.type === 'drone').map((d) => d.id),
   });
 
-  const gate = new VideoGate(opts.videoWhepInternalUrl ?? 'http://localhost:8889', (id) => video.pathName(id));
+  const gate = new VideoGate(opts.videoWhepInternalUrl ?? 'http://localhost:8889', (id) => video.pathName(id), opts.videoClips ? (id) => video.sampleFile(id) : undefined);
   incidents = new IncidentHub(hub.io, {
     dataDir: opts.dataDir ?? './data',
     tap,
     refused: () => faults?.socketRefused() ?? false,
     dropVideo: (incidentId, droneId) => gate.drop(incidentId, droneId),
     stillAfterMs: opts.stillAfterMs ?? 600_000,
+    closeEmptyAfterMs: opts.closeEmptyAfterMs ?? 0,
   });
 
   app.use(cors({ origin: opts.corsOrigin.includes('*') ? '*' : opts.corsOrigin }));

@@ -1,5 +1,5 @@
 import { FRESHNESS } from '@cockpit/protocol';
-import { sessionHeader } from './room';
+import { sessionHeader, useRoom } from './room';
 
 const RETRY_MS = 1500;
 
@@ -23,6 +23,7 @@ async function gathered(pc: RTCPeerConnection): Promise<void> {
  */
 export function playDrone(droneId: string, video: HTMLVideoElement, on: { picture: () => void; stopped: () => void }): () => void {
   let pc: RTCPeerConnection | null = null;
+  let clip = false;
   let over = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let lastFrames = -1;
@@ -61,9 +62,21 @@ export function playDrone(droneId: string, video: HTMLVideoElement, on: { pictur
         body: next.localDescription?.sdp,
       });
       if (!res.ok) throw new Error(String(res.status));
-      const sdp = await res.text();
+      const answer = await res.text();
       if (over || pc !== next) return next.close();
-      await next.setRemoteDescription({ type: 'answer', sdp });
+      if (res.headers.get('content-type')?.includes('json')) {
+        // The online copy: a clip stands in for the camera. Everyone sees the same moment of it.
+        clip = true;
+        video.loop = true;
+        video.srcObject = null;
+        video.onloadedmetadata = () => {
+          video.currentTime = ((Date.now() + useRoom.getState().skew) / 1000) % video.duration;
+          void video.play().catch(() => undefined);
+        };
+        video.src = (JSON.parse(answer) as { clip: string }).clip;
+        return;
+      }
+      await next.setRemoteDescription({ type: 'answer', sdp: answer });
     } catch {
       if (pc === next) again();
     }
@@ -75,7 +88,7 @@ export function playDrone(droneId: string, video: HTMLVideoElement, on: { pictur
     const fresh = frames !== lastFrames && frames > 0;
     lastFrames = frames;
     // Closing a connection flushes one last old picture; that one does not count.
-    if (fresh && pc?.connectionState === 'connected') {
+    if (fresh && (clip || pc?.connectionState === 'connected')) {
       lastPicture = Date.now();
       on.picture();
     } else if (pc && Date.now() - lastPicture > FRESHNESS.delayedAfterMs + 1000) {
@@ -90,5 +103,10 @@ export function playDrone(droneId: string, video: HTMLVideoElement, on: { pictur
     if (retry) clearTimeout(retry);
     pc?.close();
     video.srcObject = null;
+    if (clip) {
+      video.onloadedmetadata = null;
+      video.removeAttribute('src');
+      video.load();
+    }
   };
 }
